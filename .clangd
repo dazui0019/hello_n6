@@ -1,0 +1,8 @@
+# Use Appli for shared drivers and headers by default.
+CompileFlags:
+  CompilationDatabase: Appli/build
+---
+If:
+  PathMatch: FSBL/.*
+CompileFlags:
+  CompilationDatabase: FSBL/build

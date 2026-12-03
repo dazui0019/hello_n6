@@ -1,0 +1,40 @@
+{
+    "cortex-debug.openocdPath": "D:/Toolchain/openocd-mingw64/bin/openocd.exe",
+    "C_Cpp.default.compileCommands": [
+        "${workspaceFolder}/Appli/build/compile_commands.json",
+        "${workspaceFolder}/FSBL/build/compile_commands.json"
+    ],
+    "clangd.arguments": [
+        "--query-driver=**/arm-none-eabi-gcc.exe,**/arm-none-eabi-g++.exe"
+    ],
+    "actionButtons": {
+        "loadNpmCommands": false,
+        "inheritGlobalCommands": false,
+        "reloadButton": "$(refresh)",
+        "commands": [
+            {
+                "name": "$(tools) Build",
+                "tooltip": "Configure and build the Debug FSBL and Application",
+                "saveAll": true,
+                "useVsCodeApi": true,
+                "command": "workbench.action.tasks.runTask",
+                "args": ["CMake: Build Debug"]
+            },
+            {
+                "name": "$(arrow-down) 下载 SRAM",
+                "tooltip": "编译并校验下载到 SRAM，随后运行 Appli",
+                "saveAll": true,
+                "useVsCodeApi": true,
+                "command": "workbench.action.tasks.runTask",
+                "args": ["OpenOCD: Download to SRAM"]
+            },
+            {
+                "name": "$(debug-alt) Debug",
+                "tooltip": "下载到 SRAM，并调试 STM32N647 Appli",
+                "saveAll": true,
+                "useVsCodeApi": true,
+                "command": "workbench.action.debug.start"
+            }
+        ]
+    }
+}

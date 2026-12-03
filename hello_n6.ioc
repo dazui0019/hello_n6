@@ -1,5 +1,5 @@
 #MicroXplorer Configuration settings - do not modify
-Appli.IPs=CORTEX_M55_S,GPDMA1,HPDMA1,LINKEDLIST,RCC,RIF,SAU,GPIO,NVIC1\:I,DEBUG
+Appli.IPs=CORTEX_M55_S,GPDMA1,HPDMA1,LINKEDLIST,RCC,RIF,SAU,GPIO,NVIC1\:I,DEBUG,EXTMEM_MANAGER_APPLI
 Appli.Pins=PE10,PG10
 CAD.formats=
 CAD.pinconfig=
@@ -10,9 +10,9 @@ CORTEX_M55_S.CPU_DCache=Disabled
 CORTEX_M55_S.CPU_ICache=Disabled
 CORTEX_M55_S.IPParameters=CPU_ICache,CPU_DCache
 ExtMemLoader.IPs=EXTMEM_LOADER,EXTMEM_MANAGER,RCC\:I,GPIO,DEBUG
-FSBL.IPs=CORTEX_M55_FSBL,GPDMA1,HDP\:I,HPDMA1,LINKEDLIST,RCC,GPIO\:I,NVIC\:I,DEBUG,MEMORYMAP
+FSBL.IPs=CORTEX_M55_FSBL,GPDMA1,HDP\:I,HPDMA1,LINKEDLIST,RCC,GPIO\:I,NVIC\:I,DEBUG,MEMORYMAP,EXTMEM_MANAGER
 File.Version=6
-GPIO.groupedBy=
+GPIO.groupedBy=Group By Peripherals
 KeepUserPlacement=false
 MMTAppReg1.MEMORYMAP.AppRegionName=RAM
 MMTAppReg1.MEMORYMAP.ContextName=FSBL
@@ -182,7 +182,7 @@ ProjectManager.PreviousToolchain=
 ProjectManager.ProjectBuild=false
 ProjectManager.ProjectFileName=hello_n6.ioc
 ProjectManager.ProjectName=hello_n6
-ProjectManager.ProjectStructure=FSBL\:FSBL\:true;Appli\:Appli\:true;ExtMemLoader\:ExtMemLoader\:false;
+ProjectManager.ProjectStructure=FSBL\:FSBL\:true;Appli\:Appli\:true;ExtMemLoader\:ExtMemLoader\:true;
 ProjectManager.RegisterCallBack=
 ProjectManager.StackSize=FSBL-0x800,Appli-0x800,ExtMemLoader-0x800
 ProjectManager.TargetToolchain=CMake
