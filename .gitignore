@@ -1,0 +1,21 @@
+# CMake / Ninja build directories
+build/
+cmake-build-*/
+
+# In-source CMake outputs and local presets
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+build.ninja
+.ninja_deps
+.ninja_log
+compile_commands.json
+CMakeUserPresets.json
+
+# Local editor caches and OS metadata
+.cache/clangd/
+.vscode/ipch/
+.vscode/.browse.VC*
+Thumbs.db
+Desktop.ini
+.DS_Store
