@@ -16,6 +16,22 @@
             "overrideLaunchCommands": ["monitor stm32n6_prepare_sram"],
             "overrideRestartCommands": ["monitor stm32n6_prepare_sram"],
             "runToEntryPoint": "main"
+        },
+        {
+            "name": "STM32N647: Debug FSBL (SRAM)",
+            "type": "cortex-debug",
+            "request": "launch",
+            "cwd": "${workspaceFolder}",
+            "executable": "${workspaceFolder}/FSBL/build/hello_n6_FSBL.elf",
+            "servertype": "openocd",
+            "serverpath": "${config:cortex-debug.openocdPath}",
+            "configFiles": ["${workspaceFolder}/.vscode/openocd-n6.cfg"],
+            "openOCDLaunchCommands": ["gdb breakpoint_override hard"],
+            "gdbPath": "arm-none-eabi-gdb",
+            "preLaunchTask": "CMake: Build Debug",
+            "overrideLaunchCommands": ["monitor stm32n6_prepare_sram 0x34180400 FSBL"],
+            "overrideRestartCommands": ["monitor stm32n6_prepare_sram 0x34180400 FSBL"],
+            "runToEntryPoint": "main"
         }
     ]
 }

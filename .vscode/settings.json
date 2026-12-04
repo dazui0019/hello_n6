@@ -21,19 +21,35 @@
                 "args": ["CMake: Build Debug"]
             },
             {
-                "name": "$(arrow-down) 下载 SRAM",
-                "tooltip": "编译并校验下载到 SRAM，随后运行 Appli",
+                "name": "$(arrow-down) 下载 SRAM（从 Appli 启动）",
+                "tooltip": "编译 FSBL 和 Appli，将两个 ELF 下载到 SRAM 并校验，然后从 Appli 的 Reset_Handler 启动",
                 "saveAll": true,
                 "useVsCodeApi": true,
                 "command": "workbench.action.tasks.runTask",
                 "args": ["OpenOCD: Download to SRAM"]
             },
             {
+                "name": "$(arrow-down) 下载 SRAM（从 FSBL 启动）",
+                "tooltip": "编译 FSBL 和 Appli，将两个 ELF 下载到 SRAM 并校验，然后从 FSBL 的 Reset_Handler 启动",
+                "saveAll": true,
+                "useVsCodeApi": true,
+                "command": "workbench.action.tasks.runTask",
+                "args": ["OpenOCD: Download Both to SRAM and Start FSBL"]
+            },
+            {
                 "name": "$(debug-alt) Debug",
-                "tooltip": "下载到 SRAM，并调试 STM32N647 Appli",
+                "tooltip": "下载到 SRAM，并启动当前选中的 Appli 或 FSBL 调试配置",
                 "saveAll": true,
                 "useVsCodeApi": true,
                 "command": "workbench.action.debug.start"
+            },
+            {
+                "name": "$(debug-alt) Debug FSBL",
+                "tooltip": "定位到 FSBL 的 SRAM 调试配置，按 Enter 启动",
+                "saveAll": true,
+                "useVsCodeApi": true,
+                "command": "workbench.action.quickOpen",
+                "args": ["debug STM32N647: Debug FSBL (SRAM)"]
             }
         ]
     }

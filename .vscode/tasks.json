@@ -49,6 +49,29 @@
                 "panel": "dedicated"
             },
             "problemMatcher": []
+        },
+        {
+            "label": "OpenOCD: Download Both to SRAM and Start FSBL",
+            "type": "process",
+            "command": "${config:cortex-debug.openocdPath}",
+            "args": [
+                "-f", ".vscode/openocd-n6.cfg",
+                "-c", "gdb port disabled",
+                "-c", "tcl port disabled",
+                "-c", "telnet port disabled",
+                "-c", "init",
+                "-c", "stm32n6_download_sram_from_fsbl",
+                "-c", "shutdown"
+            ],
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "dependsOn": "CMake: Build Debug",
+            "presentation": {
+                "reveal": "always",
+                "panel": "dedicated"
+            },
+            "problemMatcher": []
         }
     ]
 }
