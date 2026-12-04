@@ -77,8 +77,6 @@ void Error_Handler(void);
 /* Private defines -----------------------------------------------------------*/
 #define LED1_Pin GPIO_PIN_10
 #define LED1_GPIO_Port GPIOE
-#define LED0_Pin GPIO_PIN_10
-#define LED0_GPIO_Port GPIOG
 
 /* USER CODE BEGIN Private defines */
 
