@@ -32,7 +32,7 @@
             "type": "process",
             "command": "${config:cortex-debug.openocdPath}",
             "args": [
-                "-f", ".vscode/openocd-n6.cfg",
+                "-f", ".vscode/openocd-n6-sram.cfg",
                 "-c", "gdb port disabled",
                 "-c", "tcl port disabled",
                 "-c", "telnet port disabled",
@@ -55,7 +55,7 @@
             "type": "process",
             "command": "${config:cortex-debug.openocdPath}",
             "args": [
-                "-f", ".vscode/openocd-n6.cfg",
+                "-f", ".vscode/openocd-n6-sram.cfg",
                 "-c", "gdb port disabled",
                 "-c", "tcl port disabled",
                 "-c", "telnet port disabled",
