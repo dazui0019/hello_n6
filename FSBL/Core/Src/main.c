@@ -56,7 +56,63 @@ void SystemClock_Config(void);
 
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
+/**
+  * @brief  Jumps to the application using its vector table.
+  * @retval BOOTStatus_TypeDef Status of the operation.
+  */
+uint8_t JumpToApplication(void)
+{
+  uint32_t primask_bit;
+  typedef  void (*pFunction)(void);
+  static pFunction JumpToApp;
+  uint32_t Application_vector;
+  /* Suspend SysTick */
+  HAL_SuspendTick();
 
+#if defined(__ICACHE_PRESENT) && (__ICACHE_PRESENT == 1U)
+  /* if I-Cache is enabled, disable I-Cache-----------------------------------*/
+  if (SCB->CCR & SCB_CCR_IC_Msk)
+  {
+    SCB_DisableICache();
+  }
+#endif /* ICACHE_PRESENT */
+
+#if defined(__DCACHE_PRESENT) && (__DCACHE_PRESENT == 1U)
+  /* if D-Cache is enabled, disable D-Cache-----------------------------------*/
+  if (SCB->CCR & SCB_CCR_DC_Msk)
+  {
+    SCB_DisableDCache();
+  }
+#endif /* DCACHE_PRESENT */
+
+  /* Initialize user application's Stack Pointer & Jump to user application  */
+  primask_bit = __get_PRIMASK();
+  __disable_irq();
+
+  Application_vector = 0x34000400;
+
+  SCB->VTOR = (uint32_t)Application_vector;
+  JumpToApp = (pFunction)(*(__IO uint32_t *)(Application_vector + 4));
+
+#if (defined(__ARM_ARCH_8M_MAIN__ ) && (__ARM_ARCH_8M_MAIN__ == 1))
+  /* on ARM v8m, set MSPLIM before setting MSP to avoid unwanted stack overflow faults */
+  __set_MSPLIM(0x00000000);
+#elif (defined(__ARM_ARCH_8_1M_MAIN__ ) && (__ARM_ARCH_8_1M_MAIN__ == 1))
+  /* on ARM v8m, set MSPLIM before setting MSP to avoid unwanted stack overflow faults */
+  __set_MSPLIM(0x00000000);
+#elif (defined(__ARM_ARCH_8M_BASE__ ) && (__ARM_ARCH_8M_BASE__ == 1))
+  /* on ARM v8m, set MSPLIM before setting MSP to avoid unwanted stack overflow faults */
+  __set_MSPLIM(0x00000000);
+#endif  /* __ARM_ARCH_8M_MAIN__ or __ARM_ARCH_8_1M_MAIN__ or __ARM_ARCH_8M_BASE__ */
+
+  __set_MSP(*(__IO uint32_t *)Application_vector);
+
+  /* Re-enable the interrupts */
+  __set_PRIMASK(primask_bit);
+
+  JumpToApp();
+  return 1;
+}
 /* USER CODE END 0 */
 
 /**
@@ -88,7 +144,7 @@ int main(void)
   MX_GPIO_Init();
   MX_XSPI2_Init();
   /* USER CODE BEGIN 2 */
-
+  // JumpToApplication();
   /* USER CODE END 2 */
 
   /* Infinite loop */

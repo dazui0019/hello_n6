@@ -72,6 +72,49 @@
                 "panel": "dedicated"
             },
             "problemMatcher": []
+        },
+        {
+            "label": "Package: FSBL and LRUN Appli for External Flash",
+            "detail": "构建 Debug 并生成 build/fsbl-boot.bin 和 build/appli.bin",
+            "type": "process",
+            "command": "python",
+            "args": [
+                "-u",
+                "tools/stldr/pack_n6_images.py",
+                "D:/ProgramFiles/STMicroelectronics/STM32CubeIDE/STM32CubeIDE/plugins/com.st.stm32cube.ide.mcu.externaltools.cubeprogrammer.win32_2.2.600.202608181627/tools/bin/STM32_SigningTool_CLI.exe"
+            ],
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "dependsOn": "CMake: Build Debug",
+            "presentation": {
+                "reveal": "always",
+                "panel": "dedicated"
+            },
+            "problemMatcher": []
+        },
+        {
+            "label": "OpenOCD: Download FSBL and Appli to External Flash",
+            "detail": "使用 build 目录中已打包的镜像烧录并校验外部闪存",
+            "type": "process",
+            "command": "${config:cortex-debug.openocdPath}",
+            "args": [
+                "-f", ".vscode/openocd-n6-flash.cfg",
+                "-c", "gdb port disabled",
+                "-c", "tcl port disabled",
+                "-c", "telnet port disabled",
+                "-c", "init",
+                "-c", "stm32n6_flash_both {build}",
+                "-c", "shutdown"
+            ],
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "presentation": {
+                "reveal": "always",
+                "panel": "dedicated"
+            },
+            "problemMatcher": []
         }
     ]
 }

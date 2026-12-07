@@ -37,6 +37,14 @@
                 "args": ["OpenOCD: Download Both to SRAM and Start FSBL"]
             },
             {
+                "name": "$(arrow-down) 烧录外部 Flash",
+                "tooltip": "编译 FSBL 和 Appli，烧录到外部 Flash 并读回校验",
+                "saveAll": true,
+                "useVsCodeApi": true,
+                "command": "workbench.action.tasks.runTask",
+                "args": ["OpenOCD: Download FSBL and Appli to External Flash"]
+            },
+            {
                 "name": "$(debug-alt) Debug",
                 "tooltip": "下载到 SRAM，并启动当前选中的 Appli 或 FSBL 调试配置",
                 "saveAll": true,
