@@ -1,0 +1,3 @@
+[submodule "Libraries/SFUD"]
+	path = Libraries/SFUD
+	url = git@github.com:armink/SFUD.git
