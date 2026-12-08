@@ -41,9 +41,9 @@ void MX_XSPI2_Init(void)
   /* USER CODE END XSPI2_Init 1 */
   hxspi2.Instance = XSPI2;
   hxspi2.Init.FifoThresholdByte = 1;
-  hxspi2.Init.MemoryMode = HAL_XSPI_DUAL_MEM;
+  hxspi2.Init.MemoryMode = HAL_XSPI_SINGLE_MEM;
   hxspi2.Init.MemoryType = HAL_XSPI_MEMTYPE_MICRON;
-  hxspi2.Init.MemorySize = HAL_XSPI_SIZE_256MB;
+  hxspi2.Init.MemorySize = HAL_XSPI_SIZE_128MB;
   hxspi2.Init.ChipSelectHighTimeCycle = 2;
   hxspi2.Init.FreeRunningClock = HAL_XSPI_FREERUNCLK_DISABLE;
   hxspi2.Init.ClockMode = HAL_XSPI_CLOCK_MODE_0;
@@ -100,19 +100,13 @@ void HAL_XSPI_MspInit(XSPI_HandleTypeDef* xspiHandle)
     /**XSPI2 GPIO Configuration
     PN4     ------> XSPIM_P2_IO2
     PN6     ------> XSPIM_P2_CLK
-    PN8     ------> XSPIM_P2_IO4
-    PN0     ------> XSPIM_P2_DQS0
     PN3     ------> XSPIM_P2_IO1
     PN5     ------> XSPIM_P2_IO3
     PN1     ------> XSPIM_P2_NCS1
-    PN9     ------> XSPIM_P2_IO5
     PN2     ------> XSPIM_P2_IO0
-    PN10     ------> XSPIM_P2_IO6
-    PN11     ------> XSPIM_P2_IO7
     */
-    GPIO_InitStruct.Pin = GPIO_PIN_4|GPIO_PIN_6|GPIO_PIN_8|GPIO_PIN_0
-                          |GPIO_PIN_3|GPIO_PIN_5|GPIO_PIN_1|GPIO_PIN_9
-                          |GPIO_PIN_2|GPIO_PIN_10|GPIO_PIN_11;
+    GPIO_InitStruct.Pin = GPIO_PIN_4|GPIO_PIN_6|GPIO_PIN_3|GPIO_PIN_5
+                          |GPIO_PIN_1|GPIO_PIN_2;
     GPIO_InitStruct.Mode = GPIO_MODE_AF_PP;
     GPIO_InitStruct.Pull = GPIO_NOPULL;
     GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_VERY_HIGH;
@@ -140,19 +134,13 @@ void HAL_XSPI_MspDeInit(XSPI_HandleTypeDef* xspiHandle)
     /**XSPI2 GPIO Configuration
     PN4     ------> XSPIM_P2_IO2
     PN6     ------> XSPIM_P2_CLK
-    PN8     ------> XSPIM_P2_IO4
-    PN0     ------> XSPIM_P2_DQS0
     PN3     ------> XSPIM_P2_IO1
     PN5     ------> XSPIM_P2_IO3
     PN1     ------> XSPIM_P2_NCS1
-    PN9     ------> XSPIM_P2_IO5
     PN2     ------> XSPIM_P2_IO0
-    PN10     ------> XSPIM_P2_IO6
-    PN11     ------> XSPIM_P2_IO7
     */
-    HAL_GPIO_DeInit(GPION, GPIO_PIN_4|GPIO_PIN_6|GPIO_PIN_8|GPIO_PIN_0
-                          |GPIO_PIN_3|GPIO_PIN_5|GPIO_PIN_1|GPIO_PIN_9
-                          |GPIO_PIN_2|GPIO_PIN_10|GPIO_PIN_11);
+    HAL_GPIO_DeInit(GPION, GPIO_PIN_4|GPIO_PIN_6|GPIO_PIN_3|GPIO_PIN_5
+                          |GPIO_PIN_1|GPIO_PIN_2);
 
   /* USER CODE BEGIN XSPI2_MspDeInit 1 */
 
