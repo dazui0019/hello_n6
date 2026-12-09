@@ -15,11 +15,19 @@
         "commands": [
             {
                 "name": "$(tools) Build",
-                "tooltip": "编译 Debug 版 FSBL 和 Appli，并生成外部 Flash 镜像",
+                "tooltip": "编译 Debug 版固件",
                 "saveAll": true,
                 "useVsCodeApi": true,
                 "command": "workbench.action.tasks.runTask",
-                "args": ["Build: Debug and Package External Flash Images"]
+                "args": ["CMake: Build Debug"]
+            },
+            {
+                "name": "$(package) 打包 FSBL/Appli",
+                "tooltip": "编译后生成 build/fsbl-boot.bin 和 build/appli.bin",
+                "saveAll": true,
+                "useVsCodeApi": true,
+                "command": "workbench.action.tasks.runTask",
+                "args": ["Package: FSBL and Appli for External Flash"]
             },
             {
                 "name": "$(package) 生成 ST-LDR",
@@ -38,16 +46,8 @@
                 "args": ["OpenOCD: Download to SRAM"]
             },
             {
-                "name": "$(arrow-down) 下载 SRAM（从 FSBL 启动）",
-                "tooltip": "编译 FSBL 和 Appli，将两个 ELF 下载到 SRAM 并校验，然后从 FSBL 的 Reset_Handler 启动",
-                "saveAll": true,
-                "useVsCodeApi": true,
-                "command": "workbench.action.tasks.runTask",
-                "args": ["OpenOCD: Download Both to SRAM and Start FSBL"]
-            },
-            {
                 "name": "$(arrow-down) 烧录外部 Flash",
-                "tooltip": "将 build 目录中已打包的镜像烧录到外部 Flash 并读回校验",
+                "tooltip": "编译并打包 FSBL 和 Appli，再烧录到外部 Flash 并读回校验",
                 "saveAll": true,
                 "useVsCodeApi": true,
                 "command": "workbench.action.tasks.runTask",
@@ -59,14 +59,6 @@
                 "saveAll": true,
                 "useVsCodeApi": true,
                 "command": "workbench.action.debug.start"
-            },
-            {
-                "name": "$(debug-alt) Debug FSBL",
-                "tooltip": "定位到 FSBL 的 SRAM 调试配置，按 Enter 启动",
-                "saveAll": true,
-                "useVsCodeApi": true,
-                "command": "workbench.action.quickOpen",
-                "args": ["debug STM32N647: Debug FSBL (SRAM)"]
             }
         ]
     }

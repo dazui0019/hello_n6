@@ -21,6 +21,10 @@
                 "cwd": "${workspaceFolder}"
             },
             "dependsOn": "CMake: Configure Debug",
+            "group": {
+                "kind": "build",
+                "isDefault": true
+            },
             "problemMatcher": "$gcc"
         },
         {
@@ -81,30 +85,7 @@
             "problemMatcher": []
         },
         {
-            "label": "OpenOCD: Download Both to SRAM and Start FSBL",
-            "type": "process",
-            "command": "${config:cortex-debug.openocdPath}",
-            "args": [
-                "-f", ".vscode/openocd-n6-sram.cfg",
-                "-c", "gdb port disabled",
-                "-c", "tcl port disabled",
-                "-c", "telnet port disabled",
-                "-c", "init",
-                "-c", "stm32n6_download_sram_from_fsbl",
-                "-c", "shutdown"
-            ],
-            "options": {
-                "cwd": "${workspaceFolder}"
-            },
-            "dependsOn": "CMake: Build Debug",
-            "presentation": {
-                "reveal": "always",
-                "panel": "dedicated"
-            },
-            "problemMatcher": []
-        },
-        {
-            "label": "Build: Debug and Package External Flash Images",
+            "label": "Package: FSBL and Appli for External Flash",
             "detail": "构建 Debug 并生成 build/fsbl-boot.bin 和 build/appli.bin",
             "type": "process",
             "command": "python",
@@ -117,10 +98,6 @@
                 "cwd": "${workspaceFolder}"
             },
             "dependsOn": "CMake: Build Debug",
-            "group": {
-                "kind": "build",
-                "isDefault": true
-            },
             "presentation": {
                 "reveal": "always",
                 "panel": "dedicated"
@@ -129,7 +106,8 @@
         },
         {
             "label": "OpenOCD: Download FSBL and Appli to External Flash",
-            "detail": "使用 build 目录中已打包的镜像烧录并校验外部闪存",
+            "detail": "打包 FSBL 和 Appli，再用 OpenOCD 烧录并读回校验",
+            "dependsOn": "Package: FSBL and Appli for External Flash",
             "type": "process",
             "command": "${config:cortex-debug.openocdPath}",
             "args": [
