@@ -29,8 +29,8 @@
             "openOCDLaunchCommands": ["gdb breakpoint_override hard"],
             "gdbPath": "arm-none-eabi-gdb",
             "preLaunchTask": "CMake: Build Debug",
-            "overrideLaunchCommands": ["monitor stm32n6_prepare_sram 0x34180400 FSBL"],
-            "overrideRestartCommands": ["monitor stm32n6_prepare_sram 0x34180400 FSBL"],
+            "overrideLaunchCommands": ["monitor stm32n6_prepare_sram 0x34180400 FSBL 0"],
+            "overrideRestartCommands": ["monitor stm32n6_prepare_sram 0x34180400 FSBL 0"],
             "runToEntryPoint": "main"
         }
     ]
