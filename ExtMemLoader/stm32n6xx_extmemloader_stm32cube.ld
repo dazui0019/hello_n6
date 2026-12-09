@@ -202,19 +202,18 @@ SECTIONS
     _etext = .;        /* define a global symbols at end of code */
   } >RAM_D1 :Loader
 
-  .stm32_device_info :
-  {
-    KEEP(*stm32_device_info.o ( .rodata* ))
-  }:SgInfo
-
   /* Constant data goes into FLASH */
   .rodata :
   {
     . = ALIGN(4);
-    *(.rodata)         /* .rodata sections (constants, strings, etc.) */
-    *(.rodata*)        /* .rodata* sections (constants, strings, etc.) */
+    *(EXCLUDE_FILE (*stm32_device_info.*) .rodata*) /* stm32_device_info 需要单独放到SgInfo里面 */
     . = ALIGN(4);
   } >RAM_D1 :Loader
+
+  .stm32_device_info :
+  {
+    KEEP(*stm32_device_info.* ( .rodata* )) /* 匹配 stm32_device_info.c.obj */
+  }:SgInfo
 
   /* User_heap_stack section, used to check that there is enough RAM left */
   ._user_heap_stack (NOLOAD) :
