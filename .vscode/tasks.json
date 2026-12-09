@@ -21,10 +21,6 @@
                 "cwd": "${workspaceFolder}"
             },
             "dependsOn": "CMake: Configure Debug",
-            "group": {
-                "kind": "build",
-                "isDefault": true
-            },
             "problemMatcher": "$gcc"
         },
         {
@@ -74,7 +70,7 @@
             "problemMatcher": []
         },
         {
-            "label": "Package: FSBL and LRUN Appli for External Flash",
+            "label": "Build: Debug and Package External Flash Images",
             "detail": "构建 Debug 并生成 build/fsbl-boot.bin 和 build/appli.bin",
             "type": "process",
             "command": "python",
@@ -87,6 +83,10 @@
                 "cwd": "${workspaceFolder}"
             },
             "dependsOn": "CMake: Build Debug",
+            "group": {
+                "kind": "build",
+                "isDefault": true
+            },
             "presentation": {
                 "reveal": "always",
                 "panel": "dedicated"

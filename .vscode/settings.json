@@ -14,11 +14,11 @@
         "commands": [
             {
                 "name": "$(tools) Build",
-                "tooltip": "Configure and build the Debug FSBL and Application",
+                "tooltip": "编译 Debug 版 FSBL 和 Appli，并生成外部 Flash 镜像",
                 "saveAll": true,
                 "useVsCodeApi": true,
                 "command": "workbench.action.tasks.runTask",
-                "args": ["CMake: Build Debug"]
+                "args": ["Build: Debug and Package External Flash Images"]
             },
             {
                 "name": "$(arrow-down) 下载 SRAM（从 Appli 启动）",
@@ -38,7 +38,7 @@
             },
             {
                 "name": "$(arrow-down) 烧录外部 Flash",
-                "tooltip": "编译 FSBL 和 Appli，烧录到外部 Flash 并读回校验",
+                "tooltip": "将 build 目录中已打包的镜像烧录到外部 Flash 并读回校验",
                 "saveAll": true,
                 "useVsCodeApi": true,
                 "command": "workbench.action.tasks.runTask",
