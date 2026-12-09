@@ -53,7 +53,6 @@ void BusFault_Handler(void);
 void UsageFault_Handler(void);
 void SecureFault_Handler(void);
 void DebugMon_Handler(void);
-void GPDMA1_Channel0_IRQHandler(void);
 void TIM18_IRQHandler(void);
 /* USER CODE BEGIN EFP */
 
