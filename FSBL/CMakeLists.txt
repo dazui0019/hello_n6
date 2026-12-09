@@ -51,14 +51,23 @@ target_compile_definitions(${CMAKE_PROJECT_NAME} PRIVATE
 # Enable CMake support for ASM and C languages
 enable_language(C ASM)
 
+# flash driver
+set(NORFLASH_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../Drivers/BSP/NORFlash")
+
 # Add include paths
 target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE
     # Add user defined include paths
+    "${NORFLASH_DIR}"
 )
 
 # Add sources to executable
 target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     # Add user sources here
+    "${NORFLASH_DIR}/extmem_user_driver.c"
+    "${NORFLASH_DIR}/norflash_mx25um25645g.c"
+    "${NORFLASH_DIR}/norflash_by25fq128el.c"
+    "${NORFLASH_DIR}/norflash_xspi.c"
+    "${NORFLASH_DIR}/norflash.c"
 )
 
 # Link directories setup

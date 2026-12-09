@@ -69,7 +69,7 @@ enum {
 /*
   @brief management of the boot layer
 */
-#define EXTMEM_HEADER_OFFSET 0x400
+#define EXTMEM_HEADER_OFFSET 0
 
 #define EXTMEM_LRUN_SOURCE EXTMEMORY_1
 #define EXTMEM_LRUN_SOURCE_ADDRESS  0x00100000u
