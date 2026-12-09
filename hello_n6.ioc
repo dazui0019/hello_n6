@@ -1046,4 +1046,4 @@ XSPI2.MemoryMode=HAL_XSPI_DUAL_MEM
 XSPI2.MemorySize=HAL_XSPI_SIZE_256MB
 board=custom
 rtos.0.ip=STMicroelectronics.X-CUBE-FREERTOS.1.6.0_Appli
-rtos.0.tasks.0=allocationType,Dynamic;bufferName,NULL;codeGen,Default;controlBlockName,NULL;entry,StartDefaultTask;name,defaultTask;parameter,NULL;priority,osPriorityNormal;stackSize,128
+rtos.0.tasks.0=allocationType,Dynamic;bufferName,NULL;codeGen,As weak;controlBlockName,NULL;entry,AppMainTask;name,defaultTask;parameter,NULL;priority,osPriorityNormal;stackSize,128
