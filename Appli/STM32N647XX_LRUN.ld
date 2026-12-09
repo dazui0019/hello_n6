@@ -82,9 +82,11 @@ SECTIONS
   .rodata :
   {
     . = ALIGN(4);
+    __cbprintf_rodata_start = .;
     *(.rodata)         /* .rodata sections (constants, strings, etc.) */
     *(.rodata*)        /* .rodata* sections (constants, strings, etc.) */
     . = ALIGN(4);
+    __cbprintf_rodata_end = .;
   } >ROM
 
   .ARM.extab   : {
