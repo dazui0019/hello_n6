@@ -1,3 +1,9 @@
 [submodule "Libraries/SFUD"]
 	path = Libraries/SFUD
 	url = git@github.com:armink/SFUD.git
+[submodule "Libraries/lwshell"]
+	path = Libraries/lwshell
+	url = git@github.com:MaJerle/lwshell.git
+[submodule "Libraries/lwrb"]
+	path = Libraries/lwrb
+	url = git@github.com:MaJerle/lwrb.git
