@@ -23,6 +23,8 @@
 #include <string.h>
 #include <stdio.h>
 #include "extmem_manager.h"
+#include "xspi.h"
+#include "xspim.h"
 #include "gpio.h"
 
 /* Private includes ----------------------------------------------------------*/
@@ -110,6 +112,10 @@ uint32_t extmemloader_Init()
   /* Initialize all configured peripherals */
 
   MX_GPIO_Init();
+
+  MX_XSPIM_Init();
+
+  MX_XSPI2_Init();
 
   MX_EXTMEM_MANAGER_Init();
 

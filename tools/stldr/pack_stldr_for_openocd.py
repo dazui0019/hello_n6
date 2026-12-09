@@ -1,8 +1,9 @@
-"""Repack the ATK-CNN647B STM32N6 external loader for OpenOCD's stldr driver."""
+"""Repack an STM32N6 external loader for OpenOCD's stldr driver."""
 
 from argparse import ArgumentParser
 from pathlib import Path
 from struct import Struct, error as StructError
+from tempfile import TemporaryDirectory
 
 
 ELF_HEADER = Struct("<16sHHIIIIIHHHHHH")
@@ -107,13 +108,22 @@ def repack(original):
 
 def main():
     parser = ArgumentParser(description=__doc__)
-    parser.add_argument("input", type=Path, help="Original .stldr file")
-    parser.add_argument("output", type=Path, help="New .stldr file for OpenOCD")
+    parser.add_argument("input", type=Path, help="Original loader ELF or .stldr file")
+    parser.add_argument("output", type=Path, help="Output .stldr file for OpenOCD")
+    parser.add_argument("--overwrite", action="store_true", help="Replace an existing output file")
     args = parser.parse_args()
     try:
+        require(args.input.resolve() != args.output.resolve(),
+                "Input and output must be different files.")
         packed = repack(args.input.read_bytes())
-        with args.output.open("xb") as output:
-            output.write(packed)
+        if args.overwrite:
+            with TemporaryDirectory(prefix=".stldr-", dir=args.output.parent) as directory:
+                staged = Path(directory) / args.output.name
+                staged.write_bytes(packed)
+                staged.replace(args.output)
+        else:
+            with args.output.open("xb") as output:
+                output.write(packed)
     except (OSError, StructError, IndexError, ValueError) as error:
         parser.exit(1, f"{error}\n")
     print(args.output.resolve())

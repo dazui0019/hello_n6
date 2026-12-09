@@ -24,6 +24,40 @@
             "problemMatcher": "$gcc"
         },
         {
+            "label": "CMake: Build ExtMemLoader Debug",
+            "type": "process",
+            "command": "cmake",
+            "args": ["--build", "--preset", "Debug", "--target", "hello_n6_ExtMemLoader"],
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "dependsOn": "CMake: Configure Debug",
+            "hide": true,
+            "problemMatcher": "$gcc"
+        },
+        {
+            "label": "Package: ExtMemLoader ST-LDR for OpenOCD",
+            "detail": "编译 ExtMemLoader 并生成 build/hello_n6_ExtMemLoader_openocd.stldr",
+            "type": "process",
+            "command": "python",
+            "args": [
+                "-u",
+                "tools/stldr/pack_stldr_for_openocd.py",
+                "--overwrite",
+                "ExtMemLoader/build/hello_n6_ExtMemLoader.elf",
+                "build/hello_n6_ExtMemLoader_openocd.stldr"
+            ],
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "dependsOn": "CMake: Build ExtMemLoader Debug",
+            "presentation": {
+                "reveal": "always",
+                "panel": "dedicated"
+            },
+            "problemMatcher": []
+        },
+        {
             "label": "OpenOCD: Download to SRAM",
             "type": "process",
             "command": "${config:cortex-debug.openocdPath}",
