@@ -35,14 +35,6 @@ const static osThreadAttr_t shellTxTask_attributes = {
   .priority = (osPriority_t) osPriorityNormal,
 };
 
-static osMutexId_t shellTxMutex;
-const static osMutexAttr_t shellTxMutex_attributes = {
-    .name = "shellTxMutex",
-    .attr_bits = osMutexPrioInherit,
-    .cb_mem = NULL,
-    .cb_size = 0
-};
-
 static void shell_print_input_line(void)
 {
     if (!terminal_mode)
@@ -219,12 +211,6 @@ void shell_init()
 
     shellTxSemaphore = osSemaphoreNew(1U, 0U, NULL);
     if (shellTxSemaphore == NULL)
-    {
-        return;
-    }
-
-    shellTxMutex = osMutexNew(&shellTxMutex_attributes);
-    if (shellTxMutex == NULL)
     {
         return;
     }
