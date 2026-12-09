@@ -7,3 +7,6 @@
 [submodule "Libraries/lwrb"]
 	path = Libraries/lwrb
 	url = git@github.com:MaJerle/lwrb.git
+[submodule "Libraries/nanoMODBUS"]
+	path = Libraries/nanoMODBUS
+	url = git@github.com:debevv/nanoMODBUS.git
