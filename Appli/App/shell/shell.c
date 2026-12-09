@@ -2,7 +2,7 @@
 #include "shell.h"
 #include "lwshell.h"
 #include "lwrb/lwrb.h"
-#include "shell_port.h"
+#include "port/shell_port.h"
 #include "cmsis_os.h"
 #include "shell/cmd/shell_cmd.h"
 #include "shell_log_buffer.h"

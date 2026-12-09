@@ -1,7 +1,7 @@
 #include "main.h"
 #include "lwrb/lwrb.h"
 #include "cmsis_os2.h"
-#include "shell/shell_port.h"
+#include "shell_port.h"
 #include "usart.h"
 #include "stdbool.h"
 #include <string.h>
