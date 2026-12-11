@@ -38,7 +38,7 @@
                 "args": ["Package: ExtMemLoader ST-LDR for OpenOCD"]
             },
             {
-                "name": "$(arrow-down) 下载 SRAM（从 Appli 启动）",
+                "name": "$(arrow-down) SRAM（Appli）",
                 "tooltip": "编译 FSBL 和 Appli，将两个 ELF 下载到 SRAM 并校验，然后从 Appli 的 Reset_Handler 启动",
                 "saveAll": true,
                 "useVsCodeApi": true,
@@ -46,7 +46,7 @@
                 "args": ["OpenOCD: Download to SRAM"]
             },
             {
-                "name": "$(arrow-down) 烧录外部 Flash",
+                "name": "$(arrow-down) Flash",
                 "tooltip": "编译并打包 FSBL 和 Appli，再烧录到外部 Flash 并读回校验",
                 "saveAll": true,
                 "useVsCodeApi": true,
