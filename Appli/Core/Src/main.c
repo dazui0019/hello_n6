@@ -43,6 +43,7 @@
 
 /* USER CODE END PM */
 extern DMA_HandleTypeDef handle_GPDMA1_Channel0 ;
+extern DMA_HandleTypeDef handle_GPDMA1_Channel1 ;
 
 /* Private variables ---------------------------------------------------------*/
 
@@ -87,6 +88,7 @@ int main(void)
   MX_GPIO_Init();
   MX_GPDMA1_Init();
   MX_USART1_UART_Init();
+  MX_USART3_UART_Init();
   SystemIsolation_Config();
   /* USER CODE BEGIN 2 */
 
@@ -139,8 +141,15 @@ int main(void)
   {
     Error_Handler();
   }
+  /* set GPDMA1 channel 1 used by USART3 */
+  if (HAL_DMA_ConfigChannelAttributes(&handle_GPDMA1_Channel1,DMA_CHANNEL_SEC|DMA_CHANNEL_PRIV|DMA_CHANNEL_SRC_SEC|DMA_CHANNEL_DEST_SEC)!= HAL_OK )
+  {
+    Error_Handler();
+  }
 
   /* set up GPIO configuration */
+  HAL_GPIO_ConfigPinAttributes(GPIOD,GPIO_PIN_9,GPIO_PIN_SEC|GPIO_PIN_NPRIV);
+  HAL_GPIO_ConfigPinAttributes(GPIOE,GPIO_PIN_1,GPIO_PIN_SEC|GPIO_PIN_NPRIV);
   HAL_GPIO_ConfigPinAttributes(GPIOE,GPIO_PIN_5,GPIO_PIN_SEC|GPIO_PIN_NPRIV);
   HAL_GPIO_ConfigPinAttributes(GPIOE,GPIO_PIN_6,GPIO_PIN_SEC|GPIO_PIN_NPRIV);
   HAL_GPIO_ConfigPinAttributes(GPIOE,GPIO_PIN_10,GPIO_PIN_SEC|GPIO_PIN_NPRIV);
