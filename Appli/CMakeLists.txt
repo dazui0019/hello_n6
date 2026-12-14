@@ -55,12 +55,15 @@ enable_language(C ASM)
 target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE
     # Add user defined include paths
     ${CMAKE_CURRENT_SOURCE_DIR}/App
+    ${CMAKE_CURRENT_SOURCE_DIR}/../Libraries/CMSIS-View/EventRecorder/Config
+    ${CMAKE_CURRENT_SOURCE_DIR}/../Libraries/CMSIS-View/EventRecorder/Include
 )
 
 # Add sources to executable
 target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     # Add user sources here
     ${CMAKE_CURRENT_SOURCE_DIR}/App/app.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/../Libraries/CMSIS-View/EventRecorder/Source/EventRecorder.c
 )
 
 include(App/logs/sources.cmake)

@@ -182,6 +182,10 @@ SECTIONS
   PROVIDE( __data_source_end = __tdata_source_end );
   PROVIDE( __data_source_size = __data_source_end - __data_source );
 
+  .noinit (NOLOAD) :
+  {
+    *(.noinit .noinit.*)
+  } > RAM
 
   .noncacheable :
   {

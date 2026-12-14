@@ -64,7 +64,7 @@ typedef funcptr funcptr_NS;
 
 /* Exported macro ------------------------------------------------------------*/
 /* USER CODE BEGIN EM */
-
+#define DTCM_RAM __attribute__((section(".dtcm"), aligned(8)))
 /* USER CODE END EM */
 
 /* Exported functions prototypes ---------------------------------------------*/

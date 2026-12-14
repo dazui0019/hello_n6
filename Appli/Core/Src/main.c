@@ -59,7 +59,19 @@ static void SystemIsolation_Config(void);
 
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
+extern uint32_t _sdtcm;
+extern uint32_t _edtcm;
 
+static void DTCM_Init(void)
+{
+    MEMSYSCTL->DTCMCR |= MEMSYSCTL_DTCMCR_EN_Msk;
+    __DSB();
+    __ISB();
+
+    for (volatile uint32_t *p = &_sdtcm; p < &_edtcm; p++) {
+        *p = 0;
+    }
+}
 /* USER CODE END 0 */
 
 /**
@@ -91,7 +103,9 @@ int main(void)
   MX_USART3_UART_Init();
   SystemIsolation_Config();
   /* USER CODE BEGIN 2 */
-
+  DTCM_Init();
+  SystemCoreClockUpdate();
+  EventRecorderInitialize(EventRecordAll, 1U);
   /* USER CODE END 2 */
 
   /* Init scheduler */
