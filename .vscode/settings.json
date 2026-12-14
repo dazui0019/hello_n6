@@ -39,7 +39,7 @@
             },
             {
                 "name": "$(arrow-down) SRAM（Appli）",
-                "tooltip": "编译 FSBL 和 Appli，将两个 ELF 下载到 SRAM 并校验，然后从 Appli 的 Reset_Handler 启动",
+                "tooltip": "将专用 FSBL 和 Appli 下载到 SRAM 并校验，由 FSBL 初始化时钟和外设后启动 Appli",
                 "saveAll": true,
                 "useVsCodeApi": true,
                 "command": "workbench.action.tasks.runTask",

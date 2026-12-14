@@ -12,9 +12,9 @@
             "configFiles": ["${workspaceFolder}/.vscode/openocd-n6-sram.cfg"],
             "openOCDLaunchCommands": ["gdb breakpoint_override hard"],
             "gdbPath": "arm-none-eabi-gdb",
-            "preLaunchTask": "CMake: Build Debug",
-            "overrideLaunchCommands": ["monitor stm32n6_prepare_sram"],
-            "overrideRestartCommands": ["monitor stm32n6_prepare_sram"],
+            "preLaunchTask": "CMake: Build Appli via SRAM FSBL",
+            "overrideLaunchCommands": ["monitor stm32n6_prepare_appli_via_fsbl"],
+            "overrideRestartCommands": ["monitor stm32n6_prepare_appli_via_fsbl"],
             "runToEntryPoint": "main"
         },
         {

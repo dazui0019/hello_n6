@@ -28,6 +28,32 @@
             "problemMatcher": "$gcc"
         },
         {
+            "label": "CMake: Configure SRAM FSBL",
+            "type": "process",
+            "command": "cmake",
+            "args": [
+                "--preset", "Debug", "-B", "../build/fsbl-sram",
+                "-DCMAKE_C_FLAGS:STRING=-DEXTMEM_DEBUG_NO_LOAD_FROM_EXT_FLASH"
+            ],
+            "options": {
+                "cwd": "${workspaceFolder}/FSBL"
+            },
+            "hide": true,
+            "problemMatcher": []
+        },
+        {
+            "label": "CMake: Build Appli via SRAM FSBL",
+            "type": "process",
+            "command": "cmake",
+            "args": ["--build", "build/fsbl-sram"],
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "dependsOn": ["CMake: Build Debug", "CMake: Configure SRAM FSBL"],
+            "hide": true,
+            "problemMatcher": "$gcc"
+        },
+        {
             "label": "CMake: Build ExtMemLoader Debug",
             "type": "process",
             "command": "cmake",
@@ -71,13 +97,14 @@
                 "-c", "tcl port disabled",
                 "-c", "telnet port disabled",
                 "-c", "init",
-                "-c", "stm32n6_download_sram",
+                "-c", "stm32n6_prepare_appli_via_fsbl",
+                "-c", "resume",
                 "-c", "shutdown"
             ],
             "options": {
                 "cwd": "${workspaceFolder}"
             },
-            "dependsOn": "CMake: Build Debug",
+            "dependsOn": "CMake: Build Appli via SRAM FSBL",
             "presentation": {
                 "reveal": "always",
                 "panel": "dedicated"
