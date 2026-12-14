@@ -26,11 +26,11 @@ bool shell_port_write_bytes(const char *data, size_t len)
     }
 
     /* 如果rb剩余空间小于len, 则不会写入 */
-    if (!lwrb_write_ex(port_tx_rb, data, len, NULL, LWRB_FLAG_WRITE_ALL)) {
+    if (!lwrb_write_ex(port_rx_sem, data, len, NULL, LWRB_FLAG_WRITE_ALL)) {
         return false;
     }
 
-    (void)osSemaphoreRelease(port_tx_sem);
+    (void)osSemaphoreRelease(port_rx_sem);
     return true;
 }
 
