@@ -1,5 +1,6 @@
 #include "main.h"
 #include "app.h"
+#include "app_freertos.h"
 #include "cmsis_os.h"
 #include "log.h"
 #include "shell.h"
@@ -12,9 +13,27 @@ void AppMainTask(void *argument)
     log_init();
     shell_init();
     dev_conf_modbus_init();
-    for(;;){
-        LOG_I("toggle led_1");
+
+    uint32_t previous_total = getRunTimeCounterValue();
+    uint32_t previous_idle = ulTaskGetIdleRunTimeCounter();
+
+    for (;;) {
         HAL_GPIO_TogglePin(LED1_GPIO_Port, LED1_Pin);
         osDelay(1000);
+
+        uint32_t total = getRunTimeCounterValue();
+        uint32_t idle = ulTaskGetIdleRunTimeCounter();
+        uint32_t total_delta = total - previous_total;
+        uint32_t idle_delta = idle - previous_idle;
+
+        /* FreeRTOS can miss one runtime interval when TIM5 wraps. */
+        if (total > previous_total && idle_delta <= total_delta) {
+            unsigned int usage = (unsigned int)(
+                (uint64_t)(total_delta - idle_delta) * 100U / total_delta);
+            LOG_I("CPU usage: %u%%", usage);
+        }
+
+        previous_total = total;
+        previous_idle = idle;
     }
 }

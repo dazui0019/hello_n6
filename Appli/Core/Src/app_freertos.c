@@ -22,6 +22,7 @@
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
+#include "tim.h"
 
 /* USER CODE END Includes */
 
@@ -56,6 +57,25 @@ const osThreadAttr_t defaultTask_attributes = {
 /* USER CODE BEGIN FunctionPrototypes */
 
 /* USER CODE END FunctionPrototypes */
+
+/* USER CODE BEGIN 1 */
+/* Functions needed when configGENERATE_RUN_TIME_STATS is on */
+__weak void configureTimerForRunTimeStats(void)
+{
+  /* 启动定时器 */
+  __HAL_TIM_SET_COUNTER(&htim5, 0U);
+  if (HAL_TIM_Base_Start(&htim5) != HAL_OK)
+  {
+    Error_Handler();
+  }
+}
+
+__weak unsigned long getRunTimeCounterValue(void)
+{
+  /* 获取count */
+  return __HAL_TIM_GET_COUNTER(&htim5);
+}
+/* USER CODE END 1 */
 
 /**
   * @brief  FreeRTOS initialization

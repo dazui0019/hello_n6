@@ -20,6 +20,7 @@
 #include "main.h"
 #include "app_freertos.h"
 #include "gpdma.h"
+#include "tim.h"
 #include "usart.h"
 #include "gpio.h"
 
@@ -106,6 +107,7 @@ int main(void)
   MX_GPDMA1_Init();
   MX_USART1_UART_Init();
   MX_USART3_UART_Init();
+  MX_TIM5_Init();
   SystemIsolation_Config();
   /* USER CODE BEGIN 2 */
   DTCM_Init();
