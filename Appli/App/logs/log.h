@@ -10,6 +10,7 @@ extern "C" {
 #endif
 
 void log_init();
+void log_register_shell_commands(void);
 
 /* 供输出适配层获取时间：异步使用提交时间，同步使用当前时间，单位 ms。 */
 uint32_t log_get_output_timestamp_ms(void);

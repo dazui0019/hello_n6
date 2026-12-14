@@ -1,5 +1,6 @@
 #include "main.h"
 #include "shell.h"
+#include "log.h"
 #include "lwshell.h"
 #include "lwrb/lwrb.h"
 #include "port/shell_port.h"
@@ -198,6 +199,7 @@ void shell_init()
 
     lwshell_register_cmd("led", cmd_led, "led [0|1] - toggle LED or set pin level");
     lwshell_register_cmd("terminal", shell_cmd_terminal, "terminal on|off");
+    log_register_shell_commands();
 
     if (lwshell_set_output_fn(shell_output) != lwshellOK) {
         return;
