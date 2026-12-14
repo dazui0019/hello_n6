@@ -10,3 +10,6 @@
 [submodule "Libraries/nanoMODBUS"]
 	path = Libraries/nanoMODBUS
 	url = git@github.com:debevv/nanoMODBUS.git
+[submodule "Libraries/CMSIS-View"]
+	path = Libraries/CMSIS-View
+	url = git@github.com:ARM-software/CMSIS-View.git
