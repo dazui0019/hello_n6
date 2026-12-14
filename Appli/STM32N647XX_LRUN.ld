@@ -40,6 +40,7 @@ MEMORY
 {
   ROM    (xrw)    : ORIGIN = 0x34000400,   LENGTH = 511K
   RAM    (xrw)    : ORIGIN = 0x34080000,   LENGTH = 1536K
+  DTCM   (rw)     : ORIGIN = 0x30000000,   LENGTH = 128K
 }
 /* Highest address of the user mode stack */
 _estack = ORIGIN(RAM) + LENGTH(RAM); /* end of "RAM" Ram type memory */
@@ -212,6 +213,16 @@ SECTIONS
   PROVIDE( __tls_size_align = (__tls_size + __tls_align - 1) & ~(__tls_align - 1) );
   PROVIDE( __arm32_tls_tcb_offset = MAX(8, __tls_align) );
   PROVIDE( __arm64_tls_tcb_offset = MAX(16, __tls_align) );
+
+  .dtcm (NOLOAD) :
+  {
+      . = ALIGN(8);
+      _sdtcm = .;
+      *(.dtcm)
+      *(.dtcm.*)
+      . = ALIGN(8);
+      _edtcm = .;
+  } >DTCM
 
   .bss (NOLOAD) : ALIGN(4)
   {
