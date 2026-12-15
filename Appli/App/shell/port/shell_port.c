@@ -60,7 +60,7 @@ bool shell_port_init(lwrb_t* rx_rb, lwrb_t* tx_rb, osSemaphoreId_t rx_notify_sem
     return true;
 }
 
-static void USART1_RxEventCallback(uint16_t Size)
+void USART1_RxEventCallback(uint16_t Size)
 {
     static uint8_t old_pos = 0;
 
@@ -90,42 +90,4 @@ static void USART1_RxEventCallback(uint16_t Size)
         osSemaphoreRelease(port_rx_sem);
     }
     old_pos = Size;
-}
-
-void USART1_IRQHandler(void)
-{
-    uint16_t Size;
-    if (__HAL_UART_GET_FLAG(&huart1, UART_FLAG_IDLE))
-    {
-        __HAL_UART_CLEAR_IDLEFLAG(&huart1);
-
-        Size = UART_RX_BUFFER_SIZE - __HAL_DMA_GET_COUNTER(huart1.hdmarx);
-        USART1_RxEventCallback(Size);
-    }
-    else if (__HAL_UART_GET_FLAG(&huart1, UART_FLAG_RXNE))
-    {
-        __HAL_UART_CLEAR_FLAG(&huart1, UART_FLAG_RXNE);
-    }
-    else
-    {
-        __HAL_UART_CLEAR_PEFLAG(&huart1);
-    }
-}
-
-void GPDMA1_Channel0_IRQHandler(void)
-{
-    if (__HAL_DMA_GET_FLAG(huart1.hdmarx, DMA_FLAG_HT))
-    {
-        __HAL_DMA_CLEAR_FLAG(huart1.hdmarx, DMA_FLAG_HT);
-        USART1_RxEventCallback(UART_RX_BUFFER_SIZE / 2);
-    }
-    else if (__HAL_DMA_GET_FLAG(huart1.hdmarx, DMA_FLAG_TC))
-    {
-        __HAL_DMA_CLEAR_FLAG(huart1.hdmarx, DMA_FLAG_TC);
-        USART1_RxEventCallback(UART_RX_BUFFER_SIZE);
-    }
-    else
-    {
-        ;
-    }
 }
