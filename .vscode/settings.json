@@ -30,6 +30,14 @@
                 "args": ["CMake: Rebuild Debug"]
             },
             {
+                "name": "$(circuit-board) CubeMX",
+                "tooltip": "在 STM32CubeMX 中打开 hello_n6.ioc",
+                "saveAll": true,
+                "useVsCodeApi": true,
+                "command": "workbench.action.tasks.runTask",
+                "args": ["CubeMX: Open Project"]
+            },
+            {
                 "name": "$(package) 打包 FSBL/Appli",
                 "tooltip": "编译后生成 build/fsbl-boot.bin 和 build/appli.bin",
                 "saveAll": true,

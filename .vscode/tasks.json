@@ -45,6 +45,19 @@
             "problemMatcher": []
         },
         {
+            "label": "CubeMX: Open Project",
+            "type": "process",
+            "command": "D:/ProgramFiles/STMicroelectronics/STM32CubeMX/STM32CubeMX.exe",
+            "args": ["${workspaceFolder}/hello_n6.ioc"],
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "presentation": {
+                "reveal": "never"
+            },
+            "problemMatcher": []
+        },
+        {
             "label": "CMake: Configure SRAM FSBL",
             "type": "process",
             "command": "cmake",
