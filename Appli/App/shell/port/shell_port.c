@@ -8,14 +8,21 @@
 
 static uint8_t uartRxBuffer[UART_RX_BUFFER_SIZE];
 static __IO uint32_t uwNbReceivedChars;
+
+/* 接收任务使用 */
 static osSemaphoreId_t port_rx_sem = NULL;
 static lwrb_t* port_rx_rb = NULL;
+
+/* 发送任务使用 */
+static lwrb_t* port_tx_rb = NULL;
+static osSemaphoreId_t port_tx_sem = NULL;
 
 void shell_port_transmit(const uint8_t *data, uint16_t len)
 {
     (void)HAL_UART_Transmit(&huart1, data, len, 100U);
 }
 
+/* 写入发送缓冲区 */
 bool shell_port_write_bytes(const char *data, size_t len)
 {
     if (len == 0U) {
@@ -23,11 +30,11 @@ bool shell_port_write_bytes(const char *data, size_t len)
     }
 
     /* 如果rb剩余空间小于len, 则不会写入 */
-    if (!lwrb_write_ex(port_rx_sem, data, len, NULL, LWRB_FLAG_WRITE_ALL)) {
+    if (!lwrb_write_ex(port_tx_rb, data, len, NULL, LWRB_FLAG_WRITE_ALL)) {
         return false;
     }
 
-    (void)osSemaphoreRelease(port_rx_sem);
+    (void)osSemaphoreRelease(port_tx_sem);
     return true;
 }
 
@@ -40,12 +47,14 @@ bool shell_port_write_str(const char *str)
     return true;
 }
 
-bool shell_port_init(lwrb_t* rx_rb, osSemaphoreId_t rx_notify_sem)
+bool shell_port_init(lwrb_t* rx_rb, lwrb_t* tx_rb, osSemaphoreId_t rx_notify_sem, osSemaphoreId_t tx_notify_sem)
 {
     uwNbReceivedChars = 0;
 
     port_rx_sem = rx_notify_sem;
+    port_tx_sem = tx_notify_sem;
     port_rx_rb = rx_rb;
+    port_tx_rb = tx_rb;
     HAL_UARTEx_ReceiveToIdle_DMA(&huart1, uartRxBuffer, UART_RX_BUFFER_SIZE);
 
     return true;

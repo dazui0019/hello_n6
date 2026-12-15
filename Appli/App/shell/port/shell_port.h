@@ -6,7 +6,7 @@
 #include "cmsis_os2.h"
 #include <stdint.h>
 
-bool shell_port_init(lwrb_t* rx_rb, osSemaphoreId_t rx_notify_sem);
+bool shell_port_init(lwrb_t* rx_rb, lwrb_t* tx_rb, osSemaphoreId_t rx_notify_sem, osSemaphoreId_t tx_notify_sem);
 /* Blocking send for the Shell TX task. */
 void shell_port_transmit(const uint8_t *data, uint16_t len);
 bool shell_port_write_bytes(const char *data, size_t len);

@@ -142,6 +142,7 @@ static void shellRcvTask(void *argument)
     }
 }
 
+/* 发送任务 */
 static void shellTxTask(void *argument)
 {
     (void) argument;
@@ -229,6 +230,6 @@ void shell_init()
         return;
     }
 
-    shell_port_init(&rx_rb, shellRxSemaphore);
+    shell_port_init(&rx_rb, &tx_rb, shellRxSemaphore, shellTxSemaphore);
     (void)shell_work_init();
 }
