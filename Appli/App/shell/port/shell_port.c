@@ -11,9 +11,6 @@ static __IO uint32_t uwNbReceivedChars;
 static osSemaphoreId_t port_rx_sem = NULL;
 static lwrb_t* port_rx_rb = NULL;
 
-static lwrb_t* port_tx_rb = NULL;
-static osSemaphoreId_t port_tx_sem = NULL;
-
 void shell_port_transmit(const uint8_t *data, uint16_t len)
 {
     (void)HAL_UART_Transmit(&huart1, data, len, 100U);
@@ -43,15 +40,12 @@ bool shell_port_write_str(const char *str)
     return true;
 }
 
-bool shell_port_init(lwrb_t* rx_rb, lwrb_t* tx_rb, osSemaphoreId_t rx_notify_sem, osSemaphoreId_t tx_notify_sem)
+bool shell_port_init(lwrb_t* rx_rb, osSemaphoreId_t rx_notify_sem)
 {
     uwNbReceivedChars = 0;
 
-    port_tx_sem = tx_notify_sem;
     port_rx_sem = rx_notify_sem;
     port_rx_rb = rx_rb;
-    port_tx_rb = tx_rb;
-
     HAL_UARTEx_ReceiveToIdle_DMA(&huart1, uartRxBuffer, UART_RX_BUFFER_SIZE);
 
     return true;
