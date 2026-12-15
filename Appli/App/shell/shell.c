@@ -229,6 +229,6 @@ void shell_init()
         return;
     }
 
-    shell_port_init(&rx_rb, &tx_rb, shellRxSemaphore, shellTxSemaphore);
+    shell_port_init(&rx_rb, shellRxSemaphore);
     (void)shell_work_init();
 }
