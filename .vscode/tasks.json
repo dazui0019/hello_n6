@@ -28,6 +28,23 @@
             "problemMatcher": "$gcc"
         },
         {
+            "label": "Clean Build Directories",
+            "type": "process",
+            "command": "python",
+            "args": ["-u", "tools/clean_build_dirs.py"],
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "hide": true,
+            "problemMatcher": []
+        },
+        {
+            "label": "CMake: Rebuild Debug",
+            "dependsOrder": "sequence",
+            "dependsOn": ["Clean Build Directories", "CMake: Build Debug"],
+            "problemMatcher": []
+        },
+        {
             "label": "CMake: Configure SRAM FSBL",
             "type": "process",
             "command": "cmake",

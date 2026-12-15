@@ -22,6 +22,14 @@
                 "args": ["CMake: Build Debug"]
             },
             {
+                "name": "$(tools) Rebuild",
+                "tooltip": "删除根目录和三个子工程的 build 目录，再编译 Debug 版固件",
+                "saveAll": true,
+                "useVsCodeApi": true,
+                "command": "workbench.action.tasks.runTask",
+                "args": ["CMake: Rebuild Debug"]
+            },
+            {
                 "name": "$(package) 打包 FSBL/Appli",
                 "tooltip": "编译后生成 build/fsbl-boot.bin 和 build/appli.bin",
                 "saveAll": true,
