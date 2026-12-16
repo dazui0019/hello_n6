@@ -14,9 +14,9 @@ static const char shell_prompt[] = "shell:~$ ";
 static const lwshell_t *shell_instance;
 static bool terminal_mode = true;
 
-static uint8_t rbReadBuffer[UART_RX_BUFFER_SIZE];
+static uint8_t shellReadBuffer[UART_RX_BUFFER_SIZE];    // shell 模块读取
 static osSemaphoreId_t shellRxSemaphore;
-static uint8_t rb_rxBuffer[RX_RB_SIZE] = {0};
+static uint8_t rb_rxBuffer[RX_RB_SIZE] = {0};           // DMA RX 输入
 static lwrb_t rx_rb;
 static osThreadId_t shellRcvTaskHandle;
 const static osThreadAttr_t shellRcvTask_attributes = {
@@ -27,7 +27,7 @@ const static osThreadAttr_t shellRcvTask_attributes = {
 
 static osSemaphoreId_t shellTxSemaphore;
 static uint8_t rb_txBuffer[TX_RB_SIZE] = {0};
-static lwrb_t tx_rb;
+static lwrb_t tx_rb;                                    // DMA TX
 static osThreadId_t shellTxTaskHandle;
 const static osThreadAttr_t shellTxTask_attributes = {
   .name = "shellTxTask",
@@ -95,15 +95,15 @@ static void shellRcvTask(void *argument)
 
         for (;;)
         {
-            size_t count = lwrb_read(&rx_rb, rbReadBuffer, sizeof(rbReadBuffer));
+            size_t count = lwrb_read(&rx_rb, shellReadBuffer, sizeof(shellReadBuffer));
 
             size_t input_count = 0;
             for (size_t i = 0; i < count; ++i)
             {
-                const uint8_t byte = rbReadBuffer[i];
+                const uint8_t byte = shellReadBuffer[i];
                 if (byte != '\n' || !previous_was_cr)
                 {
-                    rbReadBuffer[input_count++] = (byte == '\r') ? '\n' : byte;
+                    shellReadBuffer[input_count++] = (byte == '\r') ? '\n' : byte;
                 }
                 previous_was_cr = (byte == '\r');
             }
@@ -112,25 +112,25 @@ static void shellRcvTask(void *argument)
             size_t start = 0;
             for (size_t i = 0; i < input_count; ++i)
             {
-                if (rbReadBuffer[i] == '\n')
+                if (shellReadBuffer[i] == '\n')
                 {
-                    lwshell_input(&rbReadBuffer[start], i - start + 1U);
+                    lwshell_input(&shellReadBuffer[start], i - start + 1U);
                     shell_print_input_line();
                     start = i + 1U;
                 }
             }
             if (start < input_count)
             {
-                lwshell_input(&rbReadBuffer[start], input_count - start);
+                lwshell_input(&shellReadBuffer[start], input_count - start);
             }
 
             /* 处理日志输出, 终端模式下需要重绘 */
             size_t log_size;
-            bool got_log = shell_log_buffer_read(rbReadBuffer, sizeof(rbReadBuffer),
+            bool got_log = shell_log_buffer_read(shellReadBuffer, sizeof(shellReadBuffer),
                                                 &log_size);
             if (got_log)
             {
-                shell_print_log((const char *)rbReadBuffer, log_size);
+                shell_print_log((const char *)shellReadBuffer, log_size);
             }
 
             if (count == 0 && !got_log)
