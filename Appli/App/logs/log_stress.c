@@ -14,7 +14,11 @@ LOG_MODULE_REGISTER(logstress);
 #define LOG_STRESS_MODES (LOG_STRESS_SYNC | LOG_STRESS_ASYNC)
 #define LOG_STRESS_STACK_SIZE 2048U
 #define LOG_STRESS_USAGE "logstress sync|async|off"
-#define LOG_STRESS_PAYLOAD "payload=0123456789ABCDEF0123456789ABCDEF"
+#define LOG_STRESS_ASYNC_PAYLOAD "payload=0123456789ABCDEF0123456789ABCDEF"
+#define LOG_STRESS_SYNC_PAYLOAD "payload=" \
+    "0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF" \
+    "0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF" \
+    "0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF"
 
 static osThreadId_t logStressTaskHandle;
 static osEventFlagsId_t logStressEvents;
@@ -55,10 +59,10 @@ static void log_stress_task(void *argument)
                 }
                 ++sequence;
                 if (mode == LOG_STRESS_SYNC) {
-                    LOG_SYNC_I("seq=%u " LOG_STRESS_PAYLOAD, sequence);
+                    LOG_SYNC_I("seq=%u " LOG_STRESS_SYNC_PAYLOAD, sequence);
                 } else if (log_async_submit(ELOG_LVL_INFO, ccu_log_module_tag(), ELOG_OUTPUT_DIR,
                                             ELOG_OUTPUT_FUNC, ELOG_OUTPUT_LINE,
-                                            "seq=%u rejected=%u " LOG_STRESS_PAYLOAD,
+                                            "seq=%u rejected=%u " LOG_STRESS_ASYNC_PAYLOAD,
                                             sequence, rejected) < 0) {
                     ++rejected;
                 }

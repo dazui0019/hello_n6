@@ -84,6 +84,7 @@ int log_async_submit(uint8_t level, const char *tag, const char *file,
 #define LOG_SYNC_D(...) CCU_LOG_MODULE_WRITE(LOG_LEVEL_DBG, elog_d, __VA_ARGS__)
 #define LOG_SYNC_V(...) CCU_LOG_MODULE_WRITE(LOG_LEVEL_VRB, elog_v, __VA_ARGS__)
 
+/* 异步格式化的每条日志长度由 LOG_ASYNC_PACKAGE_SIZE 控制 */
 #define LOG_ASYNC_E(...) CCU_LOG_ASYNC_WRITE(LOG_LEVEL_ERR, __VA_ARGS__)
 #define LOG_ASYNC_W(...) CCU_LOG_ASYNC_WRITE(LOG_LEVEL_WRN, __VA_ARGS__)
 #define LOG_ASYNC_I(...) CCU_LOG_ASYNC_WRITE(LOG_LEVEL_INF, __VA_ARGS__)
