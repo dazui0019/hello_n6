@@ -111,7 +111,7 @@ bool shell_port_init(lwrb_t* rx_rb, lwrb_t* tx_rb, osSemaphoreId_t rx_notify_sem
 
 void USART1_RxEventCallback(uint16_t Size)
 {
-    static uint8_t old_pos = 0;
+    static uint16_t old_pos = 0;
 
     if (Size != old_pos)
     {

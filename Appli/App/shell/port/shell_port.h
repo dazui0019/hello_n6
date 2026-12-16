@@ -12,7 +12,7 @@ bool shell_port_transmit(const uint8_t *data, uint16_t len);
 bool shell_port_write_bytes(const char *data, size_t len);
 bool shell_port_write_str(const char *str);
 
-#define UART_RX_BUFFER_SIZE   (128)
+#define UART_RX_BUFFER_SIZE   (10240)
 #define RX_RB_SIZE (2*UART_RX_BUFFER_SIZE)
 #define TX_RB_SIZE (10240)
 
