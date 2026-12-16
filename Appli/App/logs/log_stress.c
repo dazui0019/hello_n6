@@ -4,6 +4,7 @@
 #include "cmsis_os2.h"
 #include "lwshell.h"
 #include "shell/port/shell_port.h"
+#include "EventRecorder.h"
 
 LOG_MODULE_REGISTER(logstress);
 
@@ -58,14 +59,22 @@ static void log_stress_task(void *argument)
                     break;
                 }
                 ++sequence;
+                int32_t state = osKernelLock();
                 if (mode == LOG_STRESS_SYNC) {
-                    LOG_SYNC_I("seq=%u " LOG_STRESS_SYNC_PAYLOAD, sequence);
-                } else if (log_async_submit(ELOG_LVL_INFO, ccu_log_module_tag(), ELOG_OUTPUT_DIR,
+                    EventStartA(0);
+                    LOG_SYNC_I("seq=%u " LOG_STRESS_ASYNC_PAYLOAD, sequence);
+                    EventStopA(0);
+                } else {
+                    EventStartA(1);
+                    if (log_async_submit(ELOG_LVL_INFO, ccu_log_module_tag(), ELOG_OUTPUT_DIR,
                                             ELOG_OUTPUT_FUNC, ELOG_OUTPUT_LINE,
                                             "seq=%u rejected=%u " LOG_STRESS_ASYNC_PAYLOAD,
                                             sequence, rejected) < 0) {
-                    ++rejected;
+                        ++rejected;
+                    }
+                    EventStopA(1);
                 }
+                osKernelRestoreLock(state);
             }
         }
         osDelay(interval_ticks);
