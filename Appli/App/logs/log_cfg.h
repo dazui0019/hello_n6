@@ -5,7 +5,7 @@
  * 显式 LOG_ASYNC_x 接口始终异步，不受这个开关影响。
  */
 #ifndef LOG_USE_ASYNC
-#define LOG_USE_ASYNC 1
+#define LOG_USE_ASYNC 0
 #endif
 
 /* 异步日志队列可容纳的消息条数；可在此修改或通过全局编译定义覆盖。 */

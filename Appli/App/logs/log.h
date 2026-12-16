@@ -24,7 +24,8 @@ int log_async_submit(uint8_t level, const char *tag, const char *file,
  *   LOG_MODULE_REGISTER(app);                 // 默认 INFO 等级
  *   LOG_MODULE_REGISTER(app, LOG_LEVEL_DBG);  // 或显式指定等级
  * LOG_E/W/I/D/V 根据 log_cfg.h 中的 LOG_USE_ASYNC 选择同步或异步。
- * LOG_V 和 LOG_ASYNC_V 需注册为 LOG_LEVEL_VRB 才会输出。
+ * LOG_SYNC_x 和 LOG_ASYNC_x 分别固定使用同步和异步格式化，不受该开关影响。
+ * 所有 V 级接口均需注册为 LOG_LEVEL_VRB 才会输出。
  */
 #define LOG_LEVEL_NONE 0
 #define LOG_LEVEL_ERR  ELOG_LVL_ERROR
@@ -76,6 +77,13 @@ int log_async_submit(uint8_t level, const char *tag, const char *file,
         }                                                   \
     } while (0)
 
+/* 在调用处由 EasyLogger 格式化，不经过异步日志队列。 */
+#define LOG_SYNC_E(...) CCU_LOG_MODULE_WRITE(LOG_LEVEL_ERR, elog_e, __VA_ARGS__)
+#define LOG_SYNC_W(...) CCU_LOG_MODULE_WRITE(LOG_LEVEL_WRN, elog_w, __VA_ARGS__)
+#define LOG_SYNC_I(...) CCU_LOG_MODULE_WRITE(LOG_LEVEL_INF, elog_i, __VA_ARGS__)
+#define LOG_SYNC_D(...) CCU_LOG_MODULE_WRITE(LOG_LEVEL_DBG, elog_d, __VA_ARGS__)
+#define LOG_SYNC_V(...) CCU_LOG_MODULE_WRITE(LOG_LEVEL_VRB, elog_v, __VA_ARGS__)
+
 #define LOG_ASYNC_E(...) CCU_LOG_ASYNC_WRITE(LOG_LEVEL_ERR, __VA_ARGS__)
 #define LOG_ASYNC_W(...) CCU_LOG_ASYNC_WRITE(LOG_LEVEL_WRN, __VA_ARGS__)
 #define LOG_ASYNC_I(...) CCU_LOG_ASYNC_WRITE(LOG_LEVEL_INF, __VA_ARGS__)
@@ -90,11 +98,11 @@ int log_async_submit(uint8_t level, const char *tag, const char *file,
 #define LOG_D(...) LOG_ASYNC_D(__VA_ARGS__)
 #define LOG_V(...) LOG_ASYNC_V(__VA_ARGS__)
 #else
-#define LOG_E(...) CCU_LOG_MODULE_WRITE(LOG_LEVEL_ERR, elog_e, __VA_ARGS__)
-#define LOG_W(...) CCU_LOG_MODULE_WRITE(LOG_LEVEL_WRN, elog_w, __VA_ARGS__)
-#define LOG_I(...) CCU_LOG_MODULE_WRITE(LOG_LEVEL_INF, elog_i, __VA_ARGS__)
-#define LOG_D(...) CCU_LOG_MODULE_WRITE(LOG_LEVEL_DBG, elog_d, __VA_ARGS__)
-#define LOG_V(...) CCU_LOG_MODULE_WRITE(LOG_LEVEL_VRB, elog_v, __VA_ARGS__)
+#define LOG_E(...) LOG_SYNC_E(__VA_ARGS__)
+#define LOG_W(...) LOG_SYNC_W(__VA_ARGS__)
+#define LOG_I(...) LOG_SYNC_I(__VA_ARGS__)
+#define LOG_D(...) LOG_SYNC_D(__VA_ARGS__)
+#define LOG_V(...) LOG_SYNC_V(__VA_ARGS__)
 #endif
 
 #ifdef __cplusplus
