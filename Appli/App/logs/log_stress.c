@@ -5,10 +5,16 @@
 #include "lwshell.h"
 #include "shell/port/shell_port.h"
 
+LOG_MODULE_REGISTER(logstress);
+
 #define LOG_STRESS_BATCH_SIZE 8U
 #define LOG_STRESS_INTERVAL_MS 25U
-#define LOG_STRESS_ENABLED (1U << 0)
-#define LOG_STRESS_STACK_SIZE 1024U
+#define LOG_STRESS_SYNC (1U << 0)
+#define LOG_STRESS_ASYNC (1U << 1)
+#define LOG_STRESS_MODES (LOG_STRESS_SYNC | LOG_STRESS_ASYNC)
+#define LOG_STRESS_STACK_SIZE 2048U
+#define LOG_STRESS_USAGE "logstress sync|async|off"
+#define LOG_STRESS_PAYLOAD "payload=0123456789ABCDEF0123456789ABCDEF"
 
 static osThreadId_t logStressTaskHandle;
 static osEventFlagsId_t logStressEvents;
@@ -39,18 +45,21 @@ static void log_stress_task(void *argument)
     unsigned int rejected = 0U;
 
     for (;;) {
-        uint32_t flags = osEventFlagsWait(logStressEvents, LOG_STRESS_ENABLED,
-                                         osFlagsNoClear, osWaitForever);
-        if (flags == LOG_STRESS_ENABLED) {
+        uint32_t flags = osEventFlagsWait(logStressEvents, LOG_STRESS_MODES,
+                                         osFlagsWaitAny | osFlagsNoClear, osWaitForever);
+        if ((flags & osFlagsError) == 0U) {
             for (uint32_t i = 0; i < LOG_STRESS_BATCH_SIZE; ++i) {
-                if (osEventFlagsGet(logStressEvents) != LOG_STRESS_ENABLED) {
+                uint32_t mode = osEventFlagsGet(logStressEvents);
+                if (mode != LOG_STRESS_SYNC && mode != LOG_STRESS_ASYNC) {
                     break;
                 }
                 ++sequence;
-                if (log_async_submit(ELOG_LVL_INFO, "logstress", ELOG_OUTPUT_DIR,
-                                     ELOG_OUTPUT_FUNC, ELOG_OUTPUT_LINE,
-                                     "seq=%u rejected=%u payload=0123456789ABCDEF0123456789ABCDEF",
-                                     sequence, rejected) < 0) {
+                if (mode == LOG_STRESS_SYNC) {
+                    LOG_SYNC_I("seq=%u " LOG_STRESS_PAYLOAD, sequence);
+                } else if (log_async_submit(ELOG_LVL_INFO, ccu_log_module_tag(), ELOG_OUTPUT_DIR,
+                                            ELOG_OUTPUT_FUNC, ELOG_OUTPUT_LINE,
+                                            "seq=%u rejected=%u " LOG_STRESS_PAYLOAD,
+                                            sequence, rejected) < 0) {
                     ++rejected;
                 }
             }
@@ -61,8 +70,19 @@ static void log_stress_task(void *argument)
 
 static int32_t log_stress_command(int32_t argc, char **argv)
 {
-    if (argc != 2 || (strcmp(argv[1], "on") != 0 && strcmp(argv[1], "off") != 0)) {
-        shell_port_write_str("Usage: logstress on|off\r\n");
+    uint32_t mode;
+    const char *reply;
+    if (argc == 2 && strcmp(argv[1], "sync") == 0) {
+        mode = LOG_STRESS_SYNC;
+        reply = "Log stress sync\r\n";
+    } else if (argc == 2 && strcmp(argv[1], "async") == 0) {
+        mode = LOG_STRESS_ASYNC;
+        reply = "Log stress async\r\n";
+    } else if (argc == 2 && strcmp(argv[1], "off") == 0) {
+        mode = 0U;
+        reply = "Log stress off\r\n";
+    } else {
+        shell_port_write_str("Usage: " LOG_STRESS_USAGE "\r\n");
         return -1;
     }
     if (logStressTaskHandle == NULL) {
@@ -70,14 +90,15 @@ static int32_t log_stress_command(int32_t argc, char **argv)
         return -1;
     }
 
-    bool enable = strcmp(argv[1], "on") == 0;
-    uint32_t flags = enable ? osEventFlagsSet(logStressEvents, LOG_STRESS_ENABLED)
-                            : osEventFlagsClear(logStressEvents, LOG_STRESS_ENABLED);
+    uint32_t flags = osEventFlagsClear(logStressEvents, LOG_STRESS_MODES);
+    if ((flags & osFlagsError) == 0U && mode != 0U) {
+        flags = osEventFlagsSet(logStressEvents, mode);
+    }
     if ((flags & osFlagsError) != 0U) {
         shell_port_write_str("Log stress command failed\r\n");
         return -1;
     }
-    shell_port_write_str(enable ? "Log stress on\r\n" : "Log stress off\r\n");
+    shell_port_write_str(reply);
     return 0;
 }
 
@@ -89,5 +110,5 @@ void log_register_shell_commands(void)
     if (logStressEvents != NULL && logStressTaskHandle == NULL) {
         logStressTaskHandle = osThreadNew(log_stress_task, NULL, &logStressTaskAttributes);
     }
-    lwshell_register_cmd("logstress", log_stress_command, "logstress on|off");
+    lwshell_register_cmd("logstress", log_stress_command, LOG_STRESS_USAGE);
 }
