@@ -22,6 +22,10 @@
 
 /* USER CODE BEGIN 0 */
 
+/* GPDMA fetches these circular RX nodes directly from SRAM. */
+extern DMA_NodeTypeDef Node_GPDMA1_Channel0 __NON_CACHEABLE;
+extern DMA_NodeTypeDef Node_GPDMA1_Channel1 __NON_CACHEABLE;
+
 /* USER CODE END 0 */
 
 UART_HandleTypeDef huart1;

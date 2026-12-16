@@ -5,7 +5,7 @@
 #include "lwrb/lwrb.h"
 #include "dev_conf_port.h"
 
-static uint8_t uartRxBuffer[UART_RX_BUFFER_SIZE];
+__NON_CACHEABLE static uint8_t uartRxBuffer[UART_RX_BUFFER_SIZE];
 static __IO uint32_t uwNbReceivedChars;
 static osSemaphoreId_t port_rx_sem = NULL;
 static lwrb_t* port_rx_rb = NULL;

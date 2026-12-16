@@ -8,7 +8,7 @@
 
 #define SHELL_TX_TIMEOUT_TICKS 100U /* DMA发送超时时间, 数据量大时需要根据波特率来调整 */
 
-static uint8_t uartRxBuffer[UART_RX_BUFFER_SIZE];
+__NON_CACHEABLE static uint8_t uartRxBuffer[UART_RX_BUFFER_SIZE];
 static __IO uint32_t uwNbReceivedChars;
 
 /* 接收任务使用 */

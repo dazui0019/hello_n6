@@ -189,10 +189,10 @@ SECTIONS
 
   .noncacheable :
   {
-    . = ALIGN(8);
+    . = ALIGN(32);  /* MPU 只能按32字节一块设置内存属性 */
     __snoncacheable = .;/* create symbol for start of section */
     KEEP(*(.noncacheable))
-    . = ALIGN(8);
+    . = ALIGN(32);
     __enoncacheable = .;  /* create symbol for end of section */
   } > RAM
 
