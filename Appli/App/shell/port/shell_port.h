@@ -14,6 +14,6 @@ bool shell_port_write_str(const char *str);
 
 #define UART_RX_BUFFER_SIZE   (128)
 #define RX_RB_SIZE (2*UART_RX_BUFFER_SIZE)
-#define TX_RB_SIZE (4*UART_RX_BUFFER_SIZE)
+#define TX_RB_SIZE (10240)
 
 #endif /* _SHELL_PORT_H */

@@ -1058,7 +1058,8 @@ STMicroelectronics.X-CUBE-FREERTOS.1.6.0_Appli.configUSE_STATS_FORMATTING_FUNCTI
 STMicroelectronics.X-CUBE-FREERTOS.1.6.0_Appli_SwParameter=RTOS2CcCMSISJjRTOS2JjHeap\:HeapIi4;RTOS2CcCMSISJjRTOS2JjCore\:TZIiSecureIiOnly;
 TIM5.IPParameters=Prescaler
 TIM5.Prescaler=39999
-USART1.IPParameters=VirtualMode-Asynchronous
+USART1.BaudRate=921600
+USART1.IPParameters=VirtualMode-Asynchronous,BaudRate
 USART1.VirtualMode-Asynchronous=VM_ASYNC
 USART3.IPParameters=VirtualMode-Asynchronous
 USART3.VirtualMode-Asynchronous=VM_ASYNC
@@ -1102,4 +1103,4 @@ XSPI2.MemoryMode=HAL_XSPI_DUAL_MEM
 XSPI2.MemorySize=HAL_XSPI_SIZE_256MB
 board=custom
 rtos.0.ip=STMicroelectronics.X-CUBE-FREERTOS.1.6.0_Appli
-rtos.0.tasks.0=allocationType,Dynamic;bufferName,NULL;codeGen,As weak;controlBlockName,NULL;entry,AppMainTask;name,defaultTask;parameter,NULL;priority,osPriorityNormal;stackSize,128
+rtos.0.tasks.0=allocationType,Dynamic;bufferName,NULL;codeGen,As weak;controlBlockName,NULL;entry,AppMainTask;name,defaultTask;parameter,NULL;priority,osPriorityNormal;stackSize,256
