@@ -25,7 +25,6 @@ const static osThreadAttr_t shellRcvTask_attributes = {
   .priority = (osPriority_t) osPriorityNormal,
 };
 
-static uint8_t shellTxBuffer[UART_RX_BUFFER_SIZE];
 static osSemaphoreId_t shellTxSemaphore;
 static uint8_t rb_txBuffer[TX_RB_SIZE] = {0};
 static lwrb_t tx_rb;
@@ -154,12 +153,19 @@ static void shellTxTask(void *argument)
         }
         for(;;)
         {
-            size_t count = lwrb_read(&tx_rb, shellTxBuffer, sizeof(shellTxBuffer));
-            if(count == 0)
+            size_t count = lwrb_get_linear_block_read_length(&tx_rb);
+            if (count == 0U)
             {
                 break;
             }
-            shell_port_transmit(shellTxBuffer, (uint16_t)count);
+
+            const uint8_t *data = lwrb_get_linear_block_read_address(&tx_rb);
+            if (!shell_port_transmit(data, (uint16_t)count))
+            {
+                osDelay(1U);
+                continue;
+            }
+            lwrb_skip(&tx_rb, count);
         }
     }
 }
@@ -218,6 +224,11 @@ void shell_init()
         return;
     }
 
+    if (!shell_port_init(&rx_rb, &tx_rb, shellRxSemaphore, shellTxSemaphore))
+    {
+        return;
+    }
+
     shellRcvTaskHandle = osThreadNew(shellRcvTask, NULL, &shellRcvTask_attributes);
     if (shellRcvTaskHandle == NULL)
     {
@@ -230,6 +241,5 @@ void shell_init()
         return;
     }
 
-    shell_port_init(&rx_rb, &tx_rb, shellRxSemaphore, shellTxSemaphore);
     (void)shell_work_init();
 }

@@ -6,6 +6,8 @@
 #include "stdbool.h"
 #include <string.h>
 
+#define SHELL_TX_TIMEOUT_TICKS 100U
+
 static uint8_t uartRxBuffer[UART_RX_BUFFER_SIZE];
 static __IO uint32_t uwNbReceivedChars;
 
@@ -16,10 +18,51 @@ static lwrb_t* port_rx_rb = NULL;
 /* 发送任务使用 */
 static lwrb_t* port_tx_rb = NULL;
 static osSemaphoreId_t port_tx_sem = NULL;
+static osSemaphoreId_t dma_tx_sem;
 
-void shell_port_transmit(const uint8_t *data, uint16_t len)
+static void shell_tx_dma_error(DMA_HandleTypeDef *dma)
 {
-    (void)HAL_UART_Transmit(&huart1, data, len, 100U);
+    UNUSED(dma);
+    (void)osSemaphoreRelease(dma_tx_sem);
+}
+
+bool shell_port_transmit(const uint8_t *data, uint16_t len)
+{
+    if (data == NULL || len == 0U)
+    {
+        return false;
+    }
+
+    if ((SCB->CCR & SCB_CCR_DC_Msk) != 0U)
+    {
+        SCB_CleanDCache_by_Addr((void *)data, len);
+    }
+
+    /* HAL 默认的 DMA 错误回调会同时停止接收。 */
+    HAL_NVIC_DisableIRQ(GPDMA1_Channel2_IRQn);
+    HAL_StatusTypeDef status = HAL_UART_Transmit_DMA(&huart1, data, len);
+    if (status == HAL_OK)
+    {
+        huart1.hdmatx->XferErrorCallback = shell_tx_dma_error;
+    }
+    HAL_NVIC_EnableIRQ(GPDMA1_Channel2_IRQn);
+    if (status != HAL_OK)
+    {
+        return false;
+    }
+
+    osStatus_t done = osSemaphoreAcquire(dma_tx_sem, SHELL_TX_TIMEOUT_TICKS);
+    /* 故障处理 */
+    if (done != osOK || HAL_DMA_GetError(huart1.hdmatx) != HAL_DMA_ERROR_NONE)
+    {
+        HAL_NVIC_DisableIRQ(GPDMA1_Channel2_IRQn);
+        (void)HAL_UART_AbortTransmit(&huart1);
+        HAL_NVIC_EnableIRQ(GPDMA1_Channel2_IRQn);
+
+        /* 超时和发送完成可能同时发生，检查本次传输的最后一次通知。 */
+        done = osSemaphoreAcquire(dma_tx_sem, 0U);
+    }
+    return done == osOK && HAL_DMA_GetError(huart1.hdmatx) == HAL_DMA_ERROR_NONE;
 }
 
 /* 写入发送缓冲区 */
@@ -49,6 +92,12 @@ bool shell_port_write_str(const char *str)
 
 bool shell_port_init(lwrb_t* rx_rb, lwrb_t* tx_rb, osSemaphoreId_t rx_notify_sem, osSemaphoreId_t tx_notify_sem)
 {
+    dma_tx_sem = osSemaphoreNew(1U, 0U, NULL);
+    if (dma_tx_sem == NULL)
+    {
+        return false;
+    }
+
     uwNbReceivedChars = 0;
 
     port_rx_sem = rx_notify_sem;
@@ -90,4 +139,9 @@ void USART1_RxEventCallback(uint16_t Size)
         osSemaphoreRelease(port_rx_sem);
     }
     old_pos = Size;
+}
+
+void USART1_TxCpltCallback(void)
+{
+    (void)osSemaphoreRelease(dma_tx_sem);
 }

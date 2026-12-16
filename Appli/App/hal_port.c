@@ -6,6 +6,10 @@ __weak void USART1_RxEventCallback(uint16_t Size)
     UNUSED(Size);
 }
 
+__weak void USART1_ErrorCallback(void)
+{
+}
+
 __weak void USART1_TxCpltCallback(void)
 {
 }
@@ -16,6 +20,10 @@ __weak void USART3_RxEventCallback(uint16_t Size)
 }
 
 __weak void USART3_TxCpltCallback(void)
+{
+}
+
+__weak void USART3_ErrorCallback(void)
 {
 }
 
@@ -41,5 +49,17 @@ void HAL_UART_TxCpltCallback(UART_HandleTypeDef *huart)
     else if (huart == &huart3)
     {
         USART3_TxCpltCallback();
+    }
+}
+
+void HAL_UART_ErrorCallback(UART_HandleTypeDef *huart)
+{
+    if (huart == &huart1)
+    {
+        USART1_ErrorCallback();
+    }
+    else if (huart == &huart3)
+    {
+        USART3_ErrorCallback();
     }
 }
