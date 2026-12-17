@@ -13,3 +13,6 @@
 [submodule "Libraries/CMSIS-View"]
 	path = Libraries/CMSIS-View
 	url = git@github.com:ARM-software/CMSIS-View.git
+[submodule "Libraries/ee24"]
+	path = Libraries/ee24
+	url = git@github.com:nimaltd/ee24.git
