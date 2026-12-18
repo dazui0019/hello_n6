@@ -70,6 +70,7 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
 include(App/logs/sources.cmake)
 include(App/shell/sources.cmake)
 include(App/device_config/sources.cmake)
+include(App/storage/sources.cmake)
 
 # Link directories setup
 target_link_directories(${CMAKE_PROJECT_NAME} PRIVATE
