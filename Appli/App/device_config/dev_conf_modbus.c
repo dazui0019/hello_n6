@@ -137,7 +137,7 @@ void dev_conf_modbus_init(void)
 {
     static const osThreadAttr_t task_attributes = {
         .name = "devConfModbus",
-        .stack_size = 1536U,
+        .stack_size = 4*256U,
         .priority = osPriorityNormal,
     };
 
