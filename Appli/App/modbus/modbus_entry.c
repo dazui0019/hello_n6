@@ -1,0 +1,107 @@
+#include "modbus_entry.h"
+#include "nanomodbus.h"
+
+#include <string.h>
+
+const modbus_entry_t *modbus_entry_find(const modbus_entry_t *entries, size_t entry_count,
+                                        uint16_t offset)
+{
+    if (entries == NULL)
+    {
+        return NULL;
+    }
+
+    for (size_t i = 0; i < entry_count; ++i)
+    {
+        const modbus_entry_t *entry = &entries[i];
+        if (offset >= entry->offset && offset - entry->offset < entry->count)
+        {
+            return entry;
+        }
+    }
+    return NULL;
+}
+
+int modbus_entry_read(const modbus_entry_t *entries, size_t entry_count,
+                      uint16_t offset, uint16_t count, uint16_t *data)
+{
+    if (data == NULL || count == 0)
+    {
+        return NMBS_EXCEPTION_ILLEGAL_DATA_VALUE;
+    }
+    if ((uint32_t)offset + count > UINT16_MAX + 1U)
+    {
+        return NMBS_EXCEPTION_ILLEGAL_DATA_ADDRESS;
+    }
+
+    for (size_t done = 0; done < count; )
+    {
+        const uint16_t current = offset + done;
+        const modbus_entry_t *entry = modbus_entry_find(entries, entry_count, current);
+        if (entry == NULL || entry->data == NULL || !(entry->access & MODBUS_REG_RO))
+        {
+            return NMBS_EXCEPTION_ILLEGAL_DATA_ADDRESS;
+        }
+
+        const size_t pos = current - entry->offset;
+        size_t words = entry->count - pos;
+        if (words > count - done)
+        {
+            words = count - done;
+        }
+
+        switch (entry->type)
+        {
+        case MODBUS_TYPE_U8:
+            for (size_t i = 0; i < words; ++i)
+            {
+                data[done + i] = ((const uint8_t *)entry->data)[pos + i];
+            }
+            break;
+        case MODBUS_TYPE_U16:
+            memcpy(data + done, (const uint16_t *)entry->data + pos, words * sizeof(*data));
+            break;
+        case MODBUS_TYPE_U32:
+            if (entry->count % 2 != 0)
+            {
+                return NMBS_EXCEPTION_ILLEGAL_DATA_ADDRESS;
+            }
+            for (size_t i = 0; i < words; )
+            {
+                const size_t index = pos + i;
+                const uint32_t value = ((const uint32_t *)entry->data)[index / 2];
+                if (index % 2 == 0)
+                {
+                    data[done + i++] = (uint16_t)(value >> 16);
+                }
+                if (i < words)
+                {
+                    data[done + i++] = (uint16_t)value;
+                }
+            }
+            break;
+        case MODBUS_TYPE_STRING:
+        {
+            const unsigned char *str = entry->data;
+            const size_t capacity = 2U * entry->count;
+            size_t len = 0;
+            while (len < capacity && str[len] != 0)
+            {
+                ++len;
+            }
+            for (size_t i = 0; i < words; ++i)
+            {
+                const size_t index = 2U * (pos + i);
+                const uint16_t high = index < len ? str[index] : 0;
+                const uint16_t low = index + 1 < len ? str[index + 1] : 0;
+                data[done + i] = (uint16_t)((high << 8) | low);
+            }
+            break;
+        }
+        default:
+            return NMBS_EXCEPTION_ILLEGAL_DATA_ADDRESS;
+        }
+        done += words;
+    }
+    return NMBS_ERROR_NONE;
+}

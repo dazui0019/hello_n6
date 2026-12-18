@@ -3,7 +3,7 @@
 #include "cmsis_os.h"
 #include "stdbool.h"
 #include "lwrb/lwrb.h"
-#include "dev_conf_port.h"
+#include "modbus_port.h"
 
 __NON_CACHEABLE static uint8_t uartRxBuffer[UART_RX_BUFFER_SIZE];
 static __IO uint32_t uwNbReceivedChars;

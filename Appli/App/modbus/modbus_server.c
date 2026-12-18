@@ -1,20 +1,20 @@
-#include "dev_conf_modbus.h"
+#include "modbus_server.h"
 
-#include "dev_conf_port.h"
+#include "cmsis_os.h"
+#include "modbus_port.h"
+#include "modbus_region.h"
 #include "log.h"
 #include "nanomodbus.h"
 #include "usart.h"
 
 #define MODBUS_SLAVE_ADDRESS  1U
-#define MODBUS_REGISTER_COUNT 4U
 #define MODBUS_BYTE_TIMEOUT_MS 20
 
-LOG_MODULE_REGISTER(dev_conf_modbus);
+LOG_MODULE_REGISTER(conf_modbus_server);
 
 static nmbs_t modbus;
 static lwrb_t rx_rb;
 static uint8_t rx_buffer[RX_RB_SIZE];
-static uint16_t holding_registers[MODBUS_REGISTER_COUNT] = {100U, 200U, 300U, 400U};
 
 static int32_t modbus_read(uint8_t *buffer, uint16_t count, int32_t timeout_ms, void *arg)
 {
@@ -61,36 +61,61 @@ static int32_t modbus_write(const uint8_t *buffer, uint16_t count, int32_t timeo
     return HAL_UART_Transmit(&huart3, buffer, count, timeout) == HAL_OK ? (int32_t)count : -1;
 }
 
+/* 单次请求必须完整落在同一个 Region 内。 */
+static const modbus_region_t *find_request_region(uint16_t address, uint16_t quantity)
+{
+    const modbus_region_t *region = modbus_region_find(address);
+    if (region == NULL || quantity > region->count - (address - region->start))
+    {
+        return NULL;
+    }
+    return region;
+}
+
+/* 模块返回 0 表示成功，1～4 为 Modbus 异常码，其余错误统一返回设备故障。 */
+static nmbs_error region_result(int result)
+{
+    if (result == 0 || nmbs_error_is_exception(result))
+    {
+        return (nmbs_error)result;
+    }
+    return NMBS_EXCEPTION_SERVER_DEVICE_FAILURE;
+}
+
 /* FC 0x03: Read Holding Registers. */
 static nmbs_error read_holding_registers(uint16_t address, uint16_t quantity,
                                          uint16_t *registers_out, uint8_t unit_id, void *arg)
 {
     (void)unit_id;
     (void)arg;
-    if (address >= MODBUS_REGISTER_COUNT || quantity > MODBUS_REGISTER_COUNT - address)
+    const modbus_region_t *region = find_request_region(address, quantity);
+    if (region == NULL || region->read == NULL)
     {
         return NMBS_EXCEPTION_ILLEGAL_DATA_ADDRESS;
     }
 
-    for (uint16_t i = 0; i < quantity; ++i)
+    return region_result(region->read(address - region->start, quantity, registers_out));
+}
+
+/* FC 0x10: Write Multiple Registers. */
+static nmbs_error write_multiple_registers(uint16_t address, uint16_t quantity,
+                                           const uint16_t *registers, uint8_t unit_id, void *arg)
+{
+    (void)unit_id;
+    (void)arg;
+    const modbus_region_t *region = find_request_region(address, quantity);
+    if (region == NULL || region->write == NULL)
     {
-        registers_out[i] = holding_registers[address + i];
+        return NMBS_EXCEPTION_ILLEGAL_DATA_ADDRESS;
     }
-    return NMBS_ERROR_NONE;
+
+    return region_result(region->write(address - region->start, quantity, registers));
 }
 
 /* FC 0x06: Write Single Register. */
 static nmbs_error write_single_register(uint16_t address, uint16_t value, uint8_t unit_id, void *arg)
 {
-    (void)unit_id;
-    (void)arg;
-    if (address >= MODBUS_REGISTER_COUNT)
-    {
-        return NMBS_EXCEPTION_ILLEGAL_DATA_ADDRESS;
-    }
-
-    holding_registers[address] = value;
-    return NMBS_ERROR_NONE;
+    return write_multiple_registers(address, 1, &value, unit_id, arg);
 }
 
 static void modbus_task(void *argument)
@@ -114,6 +139,7 @@ static void modbus_task(void *argument)
     nmbs_callbacks_create(&callbacks);
     callbacks.read_holding_registers = read_holding_registers;
     callbacks.write_single_register = write_single_register;
+    callbacks.write_multiple_registers = write_multiple_registers;
 
     if (nmbs_server_create(&modbus, MODBUS_SLAVE_ADDRESS, &platform, &callbacks) != NMBS_ERROR_NONE ||
         !lwrb_init(&rx_rb, rx_buffer, sizeof(rx_buffer)) ||
@@ -133,7 +159,7 @@ static void modbus_task(void *argument)
     }
 }
 
-void dev_conf_modbus_init(void)
+void modbus_server_init(void)
 {
     static const osThreadAttr_t task_attributes = {
         .name = "devConfModbus",

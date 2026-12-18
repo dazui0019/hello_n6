@@ -49,9 +49,6 @@ typedef struct
     char reserved[CHARGE_CONFIG_SYSTEM_BLOCK_SIZE - sizeof(CONFIG_SYSTEM_T)];
 } CHARGE_CONFIG_SYSTEM_T;
 
-extern const modbus_reg_map_t charge_config_system_reg_map[];
-extern const size_t charge_config_system_reg_count;
-
 #ifdef __cplusplus
 }
 #endif

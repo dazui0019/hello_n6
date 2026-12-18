@@ -4,7 +4,8 @@
 #include "cmsis_os.h"
 #include "log.h"
 #include "shell.h"
-#include "dev_conf_modbus.h"
+#include "conf_mb_server.h"
+#include "modbus_server.h"
 #include "storage_eeprom.h"
 LOG_MODULE_REGISTER(app);
 
@@ -13,7 +14,8 @@ void AppMainTask(void *argument)
     (void)argument;
     log_init();
     shell_init();
-    dev_conf_modbus_init();
+    conf_mb_init();
+    modbus_server_init();
     storage_eeprom_init();
 
     uint32_t previous_total = getRunTimeCounterValue();

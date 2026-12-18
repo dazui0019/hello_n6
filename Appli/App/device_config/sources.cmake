@@ -1,13 +1,9 @@
 target_sources(${CMAKE_PROJECT_NAME} PRIVATE
-    "${CMAKE_CURRENT_LIST_DIR}/dev_conf_modbus.c"
-    "${CMAKE_CURRENT_LIST_DIR}/port/dev_conf_port.c"
-    "${CMAKE_CURRENT_LIST_DIR}/../../../Libraries/lwrb/lwrb/src/lwrb/lwrb.c"
-    "${CMAKE_CURRENT_LIST_DIR}/../../../Libraries/nanoMODBUS/nanomodbus.c"
+    "${CMAKE_CURRENT_LIST_DIR}/conf_mb_server.c"
 )
 
 target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE
     "${CMAKE_CURRENT_LIST_DIR}"
     "${CMAKE_CURRENT_LIST_DIR}/port"
-    "${CMAKE_CURRENT_LIST_DIR}/../../../Libraries/lwrb/lwrb/src/include"
-    "${CMAKE_CURRENT_LIST_DIR}/../../../Libraries/nanoMODBUS"
+    "${CMAKE_CURRENT_LIST_DIR}/../modbus"
 )
