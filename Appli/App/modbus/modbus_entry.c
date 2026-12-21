@@ -105,3 +105,45 @@ int modbus_entry_read(const modbus_entry_t *entries, size_t entry_count,
     }
     return NMBS_ERROR_NONE;
 }
+
+int modbus_entry_write(const modbus_entry_t *entries, size_t entry_count,
+                       uint16_t offset, uint16_t count, const uint16_t *data, void *ctx)
+{
+    if (data == NULL || ctx == NULL || count == 0)
+    {
+        return NMBS_EXCEPTION_ILLEGAL_DATA_VALUE;
+    }
+    if ((uint32_t)offset + count > UINT16_MAX + 1U)
+    {
+        return NMBS_EXCEPTION_ILLEGAL_DATA_ADDRESS;
+    }
+
+    for (uint16_t done = 0; done < count; )
+    {
+        const uint16_t current = offset + done;
+        const modbus_entry_t *entry = modbus_entry_find(entries, entry_count, current);
+        if (entry == NULL || !(entry->access & MODBUS_REG_WO) || entry->write == NULL)
+        {
+            return NMBS_EXCEPTION_ILLEGAL_DATA_ADDRESS;
+        }
+
+        const uint16_t pos = current - entry->offset;
+        uint16_t words = entry->count - pos;
+        if (words > count - done)
+        {
+            words = count - done;
+        }
+        if (entry->full_write && words != entry->count)
+        {
+            return NMBS_EXCEPTION_ILLEGAL_DATA_VALUE;
+        }
+
+        const int result = entry->write(ctx, pos, words, data + done);
+        if (result != NMBS_ERROR_NONE)
+        {
+            return result;
+        }
+        done += words;
+    }
+    return NMBS_ERROR_NONE;
+}
