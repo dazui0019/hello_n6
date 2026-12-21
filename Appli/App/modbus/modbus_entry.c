@@ -120,19 +120,24 @@ int modbus_entry_write(const modbus_entry_t *entries, size_t entry_count,
 
     for (uint16_t done = 0; done < count; )
     {
-        const uint16_t current = offset + done;
+        const uint16_t current = offset + done; /* 当前处理的寄存器起始地址 */
         const modbus_entry_t *entry = modbus_entry_find(entries, entry_count, current);
         if (entry == NULL || !(entry->access & MODBUS_REG_WO) || entry->write == NULL)
         {
             return NMBS_EXCEPTION_ILLEGAL_DATA_ADDRESS;
         }
 
+        /* 起始寄存器地址在参数里面的偏移量, pos = 0, 说明本次是从头开始写入 */
         const uint16_t pos = current - entry->offset;
+        /* 计算本次写入的寄存器数量 */
         uint16_t words = entry->count - pos;
+        /* count - done: 请求报文中剩余可用寄存器数量 */
         if (words > count - done)
         {
+            /* 剩余寄存器数量不足写满参数时, 按剩余可用数量来执行写入 */
             words = count - done;
         }
+        /* 检查本次写入操作是否完整 */
         if (entry->full_write && words != entry->count)
         {
             return NMBS_EXCEPTION_ILLEGAL_DATA_VALUE;
@@ -143,7 +148,7 @@ int modbus_entry_write(const modbus_entry_t *entries, size_t entry_count,
         {
             return result;
         }
-        done += words;
+        done += words;  /* 更新已写入寄存器数量 */
     }
     return NMBS_ERROR_NONE;
 }
