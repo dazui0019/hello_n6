@@ -1,9 +1,68 @@
 #include "log.h"
 #include "cbprintf.h"
 #include <stdarg.h>
+#include <string.h>
+#include "lwshell.h"
+#include "shell/port/shell_port.h"
 #include "cmsis_os2.h"
 #include "main.h"
 LOG_MODULE_REGISTER(ccu_log);
+
+#define LOG_LEVEL_USAGE "log level [assert|error|warn|info|debug|verbose]"
+#define LOG_USAGE LOG_LEVEL_USAGE
+
+void log_stress_register_shell_command(void);
+
+static int32_t log_level_command(int32_t argc, char **argv)
+{
+    static const char *const names[ELOG_LVL_TOTAL_NUM] = {
+        [ELOG_LVL_ASSERT] = "assert",
+        [ELOG_LVL_ERROR] = "error",
+        [ELOG_LVL_WARN] = "warn",
+        [ELOG_LVL_INFO] = "info",
+        [ELOG_LVL_DEBUG] = "debug",
+        [ELOG_LVL_VERBOSE] = "verbose",
+    };
+    static uint8_t currentLevel = ELOG_LVL_VERBOSE;
+
+    if (argc != 1)
+    {
+        uint8_t level = 0;
+        if (argc == 2)
+        {
+            while (level < ELOG_LVL_TOTAL_NUM && strcmp(argv[1], names[level]) != 0)
+                ++level;
+        }
+        if (argc != 2 || level == ELOG_LVL_TOTAL_NUM)
+        {
+            shell_port_write_str("Usage: " LOG_LEVEL_USAGE "\r\n");
+            return -1;
+        }
+        elog_set_filter_lvl(level);
+        currentLevel = level;
+    }
+    shell_port_write_str("Log level: ");
+    shell_port_write_str(names[currentLevel]);
+    shell_port_write_str("\r\n");
+    return 0;
+}
+
+static int32_t log_command(int32_t argc, char **argv)
+{
+    if (argc >= 2 && strcmp(argv[1], "level") == 0)
+    {
+        return log_level_command(argc - 1, argv + 1);
+    }
+
+    shell_port_write_str("Usage: " LOG_USAGE "\r\n");
+    return argc == 1 ? 0 : -1;
+}
+
+void log_register_shell_commands(void)
+{
+    lwshell_register_cmd("log", log_command, LOG_USAGE);
+    log_stress_register_shell_command();
+}
 
 static osThreadId_t loggerTaskHandle;
 static osMessageQueueId_t logQueue;

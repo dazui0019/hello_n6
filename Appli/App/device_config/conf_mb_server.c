@@ -4,7 +4,7 @@
 #include "nanomodbus.h"
 #include "log.h"
 
-LOG_MODULE_REGISTER(mb_server);
+LOG_MODULE_REGISTER(mb_server, LOG_LEVEL_DBG);
 
 /* 仅用于主站读写测试，不修改实际站号、USART3 参数或 EEPROM。 */
 static CONFIG_SYSTEM_T test_system = {
@@ -76,7 +76,7 @@ static const size_t entry_count = sizeof(entries) / sizeof(entries[0]);
 
 static int system_read(uint16_t offset, uint16_t count, uint16_t *data)
 {
-    LOG_D("mb read: [%d](%d)", offset, count);
+    LOG_ASYNC_D("mb read: [%d](%d)", offset, count);
     return modbus_entry_read(entries, entry_count, offset, count, data);
 }
 

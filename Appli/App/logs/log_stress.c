@@ -129,7 +129,7 @@ static int32_t log_stress_command(int32_t argc, char **argv)
     return 0;
 }
 
-void log_register_shell_commands(void)
+void log_stress_register_shell_command(void)
 {
     if (logStressEvents == NULL)
     {
