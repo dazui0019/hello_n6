@@ -9,7 +9,8 @@
 LOG_MODULE_REGISTER(ccu_log);
 
 #define LOG_LEVEL_USAGE "log level [assert|error|warn|info|debug|verbose]"
-#define LOG_USAGE LOG_LEVEL_USAGE
+#define LOG_TAG_USAGE "log tag [substring|off]"
+#define LOG_USAGE LOG_LEVEL_USAGE "\r\n       " LOG_TAG_USAGE
 
 void log_stress_register_shell_command(void);
 
@@ -47,11 +48,43 @@ static int32_t log_level_command(int32_t argc, char **argv)
     return 0;
 }
 
+static int32_t log_tag_command(int32_t argc, char **argv)
+{
+    static char filter[ELOG_FILTER_TAG_MAX_LEN + 1];
+
+    if (argc == 2)
+    {
+        const char *tag = strcmp(argv[1], "off") == 0 ? "" : argv[1];
+        size_t length = strlen(tag);
+        if (length > ELOG_FILTER_TAG_MAX_LEN)
+        {
+            shell_port_write_str("Tag filter too long\r\n");
+            return -1;
+        }
+        memcpy(filter, tag, length + 1);
+        elog_set_filter_tag(filter);
+    }
+    else if (argc != 1)
+    {
+        shell_port_write_str("Usage: " LOG_TAG_USAGE "\r\n");
+        return -1;
+    }
+
+    shell_port_write_str("Log tag: ");
+    shell_port_write_str(filter[0] ? filter : "off");
+    shell_port_write_str("\r\n");
+    return 0;
+}
+
 static int32_t log_command(int32_t argc, char **argv)
 {
     if (argc >= 2 && strcmp(argv[1], "level") == 0)
     {
         return log_level_command(argc - 1, argv + 1);
+    }
+    if (argc >= 2 && strcmp(argv[1], "tag") == 0)
+    {
+        return log_tag_command(argc - 1, argv + 1);
     }
 
     shell_port_write_str("Usage: " LOG_USAGE "\r\n");
