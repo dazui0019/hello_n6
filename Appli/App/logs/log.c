@@ -121,6 +121,7 @@ const static osThreadAttr_t loggerTask_attributes = {
     .priority = (osPriority_t)osPriorityNormal,
     .stack_size = 512 * 4};
 
+//todo: 被过滤掉的日志会正常执行elog_output()前的所有步骤, 这样会造成CPU资源浪费, 后面优化一下。
 int log_async_submit(uint8_t level, const char *tag, const char *file,
                      const char *function, long line, const char *format, ...)
 {
