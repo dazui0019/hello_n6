@@ -45,27 +45,35 @@ static void log_stress_task(void *argument)
     unsigned int sequence = 0U;
     unsigned int rejected = 0U;
 
-    for (;;) {
+    for (;;)
+    {
         uint32_t flags = osEventFlagsWait(logStressEvents, LOG_STRESS_MODES,
-                                         osFlagsWaitAny | osFlagsNoClear, osWaitForever);
-        if ((flags & osFlagsError) == 0U) {
-            for (uint32_t i = 0; i < LOG_STRESS_BATCH_SIZE; ++i) {
+                                          osFlagsWaitAny | osFlagsNoClear, osWaitForever);
+        if ((flags & osFlagsError) == 0U)
+        {
+            for (uint32_t i = 0; i < LOG_STRESS_BATCH_SIZE; ++i)
+            {
                 uint32_t mode = osEventFlagsGet(logStressEvents);
-                if (mode != LOG_STRESS_SYNC && mode != LOG_STRESS_ASYNC) {
+                if (mode != LOG_STRESS_SYNC && mode != LOG_STRESS_ASYNC)
+                {
                     break;
                 }
                 ++sequence;
                 int32_t state = osKernelLock();
-                if (mode == LOG_STRESS_SYNC) {
+                if (mode == LOG_STRESS_SYNC)
+                {
                     EventStartA(0);
                     LOG_SYNC_I("seq=%u " LOG_STRESS_PAYLOAD, sequence);
                     EventStopA(0);
-                } else {
+                }
+                else
+                {
                     EventStartA(1);
                     if (log_async_submit(ELOG_LVL_INFO, ccu_log_module_tag(), ELOG_OUTPUT_DIR,
-                                            ELOG_OUTPUT_FUNC, ELOG_OUTPUT_LINE,
-                                            "seq=%u rejected=%u " LOG_STRESS_PAYLOAD,
-                                            sequence, rejected) < 0) {
+                                         ELOG_OUTPUT_FUNC, ELOG_OUTPUT_LINE,
+                                         "seq=%u rejected=%u " LOG_STRESS_PAYLOAD,
+                                         sequence, rejected) < 0)
+                    {
                         ++rejected;
                     }
                     EventStopA(1);
@@ -81,29 +89,39 @@ static int32_t log_stress_command(int32_t argc, char **argv)
 {
     uint32_t mode;
     const char *reply;
-    if (argc == 2 && strcmp(argv[1], "sync") == 0) {
+    if (argc == 2 && strcmp(argv[1], "sync") == 0)
+    {
         mode = LOG_STRESS_SYNC;
         reply = "Log stress sync\r\n";
-    } else if (argc == 2 && strcmp(argv[1], "async") == 0) {
+    }
+    else if (argc == 2 && strcmp(argv[1], "async") == 0)
+    {
         mode = LOG_STRESS_ASYNC;
         reply = "Log stress async\r\n";
-    } else if (argc == 2 && strcmp(argv[1], "off") == 0) {
+    }
+    else if (argc == 2 && strcmp(argv[1], "off") == 0)
+    {
         mode = 0U;
         reply = "Log stress off\r\n";
-    } else {
+    }
+    else
+    {
         shell_port_write_str("Usage: " LOG_STRESS_USAGE "\r\n");
         return -1;
     }
-    if (logStressTaskHandle == NULL) {
+    if (logStressTaskHandle == NULL)
+    {
         shell_port_write_str("Log stress task unavailable\r\n");
         return -1;
     }
 
     uint32_t flags = osEventFlagsClear(logStressEvents, LOG_STRESS_MODES);
-    if ((flags & osFlagsError) == 0U && mode != 0U) {
+    if ((flags & osFlagsError) == 0U && mode != 0U)
+    {
         flags = osEventFlagsSet(logStressEvents, mode);
     }
-    if ((flags & osFlagsError) != 0U) {
+    if ((flags & osFlagsError) != 0U)
+    {
         shell_port_write_str("Log stress command failed\r\n");
         return -1;
     }
@@ -113,10 +131,12 @@ static int32_t log_stress_command(int32_t argc, char **argv)
 
 void log_register_shell_commands(void)
 {
-    if (logStressEvents == NULL) {
+    if (logStressEvents == NULL)
+    {
         logStressEvents = osEventFlagsNew(&logStressEventsAttributes);
     }
-    if (logStressEvents != NULL && logStressTaskHandle == NULL) {
+    if (logStressEvents != NULL && logStressTaskHandle == NULL)
+    {
         logStressTaskHandle = osThreadNew(log_stress_task, NULL, &logStressTaskAttributes);
     }
     lwshell_register_cmd("logstress", log_stress_command, LOG_STRESS_USAGE);
