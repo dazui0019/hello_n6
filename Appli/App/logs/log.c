@@ -96,8 +96,8 @@ void StartLoggerTask(void *argument)
     static LogMessage message;
     for (;;)
     {
-        if (osMessageQueueGet(logQueue, &message, NULL, osWaitForever) != osOK)
-            continue;
+        if (osMessageQueueGet(logQueue, &message, NULL, osWaitForever) != osOK) continue;
+
         loggerTimestampMs = message.timestamp_ms;
         size_t length = 0;
         outputText[0] = '\0';
@@ -105,25 +105,21 @@ void StartLoggerTask(void *argument)
         if (result >= 0)
         {
             /* cbpprintf 生成正文；EasyLogger 补齐等级、模块、来源并输出。 */
-            elog_output(message.level, message.tag, message.file,
-                        message.function, message.line, "%s", outputText);
+            elog_output(message.level, message.tag, message.file, message.function, message.line, "%s", outputText);
         }
         else
         {
-            elog_output(ELOG_LVL_ERROR, "logger", NULL, NULL, 0,
-                        "async format failed: %d", result);
+            elog_output(ELOG_LVL_ERROR, "logger", NULL, NULL, 0, "async format failed: %d", result);
         }
     }
 }
 
 void log_init()
 {
-    if (loggerTaskHandle != NULL)
-        return;
     submitMutex = osMutexNew(NULL);
     logQueue = osMessageQueueNew(LOG_ASYNC_QUEUE_LENGTH, sizeof(LogMessage), NULL);
-    if (submitMutex == NULL || logQueue == NULL)
-        Error_Handler();
+    if (submitMutex == NULL || logQueue == NULL) Error_Handler();
+
     elog_init();
     elog_set_fmt(ELOG_LVL_ASSERT, ELOG_FMT_ALL);
     elog_set_fmt(ELOG_LVL_ERROR, ELOG_FMT_LVL | ELOG_FMT_TAG | ELOG_FMT_TIME);
@@ -133,8 +129,7 @@ void log_init()
     elog_set_fmt(ELOG_LVL_VERBOSE, ELOG_FMT_ALL & ~(ELOG_FMT_FUNC | ELOG_FMT_T_INFO | ELOG_FMT_P_INFO));
 
     loggerTaskHandle = osThreadNew(StartLoggerTask, NULL, &loggerTask_attributes);
-    if (loggerTaskHandle == NULL)
-        Error_Handler();
+    if (loggerTaskHandle == NULL) Error_Handler();
 
     elog_start();
 }
