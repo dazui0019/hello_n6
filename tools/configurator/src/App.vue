@@ -2,7 +2,7 @@
 import { ref, reactive, computed, onMounted, nextTick } from 'vue'
 import { ElInput, ElInputNumber, ElSwitch, ElSelect, ElOption, ElButton, ElMessage, ElMessageBox } from 'element-plus'
 import { Cpu, Connection, Refresh, RefreshRight, Upload, Download, SwitchButton, Delete, InfoFilled, ArrowDown, ArrowUp, Monitor, Select } from '@element-plus/icons-vue'
-import { regions, encode, importSettings } from '../shared/config'
+import { regions, encode, importSettings, serialBaudRates } from '../shared/config'
 import type { Frame, Entry, Bridge, Command, Value, Values } from '../shared/config'
 
 const api=(window as Window & typeof globalThis & {device:Bridge}).device
@@ -189,7 +189,7 @@ onMounted(()=>{
       <ElButton :icon="Refresh" title="刷新串口" :disabled="busy||connected" @click="guard(refresh)"/>
       <label>波特率</label>
       <ElSelect v-model="settings.baud" :disabled="busy||connected" style="width:112px">
-        <ElOption v-for="n in [9600,19200,115200]" :key="n" :label="String(n)" :value="n"/>
+        <ElOption v-for="n in serialBaudRates" :key="n" :label="String(n)" :value="n"/>
       </ElSelect>
       <label>站号</label>
       <ElInputNumber v-model="settings.unit" controls-position="right" :min="1" :max="247" :step-strictly="true" :disabled="busy||connected" style="width:86px"/>

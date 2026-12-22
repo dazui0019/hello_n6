@@ -1,7 +1,7 @@
 import ModbusRTU from 'modbus-serial'
 import { SerialPort } from 'serialport'
 import { Simulator } from './simulator'
-import { regions, fields, groups, encode, decode } from '../shared/config'
+import { regions, fields, groups, encode, decode, serialBaudRates } from '../shared/config'
 import type { Command, Frame, Settings, Result, Values } from '../shared/config'
 
 export async function ports(){
@@ -65,7 +65,7 @@ export class Session {
 
   private async connect({port,baud,unit}:Settings){
     if(this.client) throw new Error('请先断开当前连接')
-    if(![9600,19200,115200].includes(baud) || !Number.isInteger(unit) || unit<1 || unit>247)
+    if(!serialBaudRates.includes(baud) || !Number.isInteger(unit) || unit<1 || unit>247)
       throw new Error('请检查波特率和站号')
     const demo=port==='sim'
     if(!demo && !(await ports()).includes(port)) throw new Error('找不到串口，请刷新列表')

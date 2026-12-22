@@ -22,6 +22,8 @@ export const regions = schema.map(region => ({
   entries: region.entries.map(entry => ({ ...entry, offset: parseAddress(entry.offset) }))
 })) as Region[]
 export type Values = Record<string, Value>
+// 串口连接速率独立于固件配置寄存器的可写值。
+export const serialBaudRates = [9600, 19200, 38400, 57600, 115200, 230400, 460800, 921600]
 export type Settings = {port: string; baud: number; unit: number}
 export type Frame = {time: string; dir: 'TX' | 'RX' | 'ERR'; text: string}
 export type Command =

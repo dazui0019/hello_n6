@@ -10,6 +10,8 @@ async function main() {
     const errors=[]
     page.on('pageerror',e=>errors.push(e.message))
     const field=k=>page.locator('[data-key="'+k+'"]')
+    await page.locator('header .el-select').nth(1).click()
+    await page.getByRole('option',{name:'921600',exact:true}).click()
     await page.locator('#connect').click()
     await field('modbus_baudrate').getByText('115200',{exact:true}).first().waitFor()
     await field('mac_auth_enabled').locator('.el-switch').click()
