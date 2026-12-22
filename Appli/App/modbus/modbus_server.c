@@ -12,13 +12,21 @@
 
 LOG_MODULE_REGISTER(conf_modbus_server);
 
-static nmbs_t modbus_server_485;
-static lwrb_t rx_rb_485;
-static uint8_t rx_buffer_485[RX_RB_SIZE];
+typedef struct
+{
+    nmbs_t modbus;
+    lwrb_t rx_rb;
+    uint8_t rx_buffer[RX_RB_SIZE];
+    osSemaphoreId_t rx_sem;
+    UART_HandleTypeDef *huart;
+} modbus_server_t;
+
+static modbus_server_t modbus_server_485;
+static modbus_server_t modbus_server_ch340;
 
 static int32_t modbus_read(uint8_t *buffer, uint16_t count, int32_t timeout_ms, void *arg)
 {
-    osSemaphoreId_t rx_sem = arg;
+    modbus_server_t *server = arg;
     const uint32_t start = osKernelGetTickCount();
     const uint32_t timeout_ticks = timeout_ms > 0
         ? (uint32_t)(((uint64_t)timeout_ms * osKernelGetTickFreq() + 999U) / 1000U)
@@ -27,7 +35,7 @@ static int32_t modbus_read(uint8_t *buffer, uint16_t count, int32_t timeout_ms, 
 
     while (received < count)
     {
-        received += lwrb_read(&rx_rb_485, buffer + received, count - received);
+        received += lwrb_read(&server->rx_rb, buffer + received, count - received);
         if (received == count || timeout_ms == 0)
         {
             break;
@@ -44,7 +52,7 @@ static int32_t modbus_read(uint8_t *buffer, uint16_t count, int32_t timeout_ms, 
             remaining = timeout_ticks - elapsed;
         }
 
-        if (osSemaphoreAcquire(rx_sem, remaining) != osOK)
+        if (osSemaphoreAcquire(server->rx_sem, remaining) != osOK)
         {
             break;
         }
@@ -55,10 +63,10 @@ static int32_t modbus_read(uint8_t *buffer, uint16_t count, int32_t timeout_ms, 
 
 static int32_t modbus_write(const uint8_t *buffer, uint16_t count, int32_t timeout_ms, void *arg)
 {
-    (void)arg;
+    modbus_server_t *server = arg;
     const uint32_t timeout = timeout_ms < 0 ? HAL_MAX_DELAY : (uint32_t)timeout_ms;
 
-    return HAL_UART_Transmit(&huart3, buffer, count, timeout) == HAL_OK ? (int32_t)count : -1;
+    return HAL_UART_Transmit(server->huart, buffer, count, timeout) == HAL_OK ? (int32_t)count : -1;
 }
 
 /* 单次请求必须完整落在同一个 Region 内。 */
@@ -118,11 +126,11 @@ static nmbs_error write_single_register(uint16_t address, uint16_t value, uint8_
     return write_multiple_registers(address, 1, &value, unit_id, arg);
 }
 
-static void modbus_485_task(void *argument)
+static void modbus_task(void *argument)
 {
-    (void)argument;
-    osSemaphoreId_t rx_sem = osSemaphoreNew(1, 0, NULL);
-    if (rx_sem == NULL)
+    modbus_server_t *server = argument;
+    server->rx_sem = osSemaphoreNew(1, 0, NULL);
+    if (server->rx_sem == NULL)
     {
         LOG_E("Modbus RX semaphore creation failed");
         osThreadExit();
@@ -133,7 +141,7 @@ static void modbus_485_task(void *argument)
     platform.transport = NMBS_TRANSPORT_RTU;
     platform.read = modbus_read;
     platform.write = modbus_write;
-    platform.arg = rx_sem;
+    platform.arg = server;
 
     nmbs_callbacks callbacks;
     nmbs_callbacks_create(&callbacks);
@@ -141,21 +149,23 @@ static void modbus_485_task(void *argument)
     callbacks.write_single_register = write_single_register;
     callbacks.write_multiple_registers = write_multiple_registers;
 
-    if (nmbs_server_create(&modbus_server_485, MODBUS_SLAVE_ADDRESS, &platform, &callbacks) != NMBS_ERROR_NONE ||
-        !lwrb_init(&rx_rb_485, rx_buffer_485, sizeof(rx_buffer_485)) ||
-        !dev_conf_port_init(&rx_rb_485, rx_sem))
+    if (nmbs_server_create(&server->modbus, MODBUS_SLAVE_ADDRESS, &platform, &callbacks) != NMBS_ERROR_NONE ||
+        !lwrb_init(&server->rx_rb, server->rx_buffer, sizeof(server->rx_buffer)) ||
+        /* CH340 暂未接入接收端口，任务阻塞等待自己的接收信号量。 */
+        (server == &modbus_server_485 && !dev_conf_port_init(&server->rx_rb, server->rx_sem)))
     {
         LOG_E("Modbus server initialization failed");
-        (void)osSemaphoreDelete(rx_sem);
+        (void)osSemaphoreDelete(server->rx_sem);
+        server->rx_sem = NULL;
         osThreadExit();
     }
 
-    nmbs_set_read_timeout(&modbus_server_485, -1);
-    nmbs_set_byte_timeout(&modbus_server_485, MODBUS_BYTE_TIMEOUT_MS);
+    nmbs_set_read_timeout(&server->modbus, -1);
+    nmbs_set_byte_timeout(&server->modbus, MODBUS_BYTE_TIMEOUT_MS);
 
     for (;;)
     {
-        (void)nmbs_server_poll(&modbus_server_485);
+        (void)nmbs_server_poll(&server->modbus);
     }
 }
 
@@ -167,8 +177,22 @@ void modbus_server_init(void)
         .priority = osPriorityNormal,
     };
 
-    if (osThreadNew(modbus_485_task, NULL, &task_attr_485) == NULL)
+    static const osThreadAttr_t task_attr_ch340 = {
+        .name = "modbus_ch340",
+        .stack_size = 4*256U,
+        .priority = osPriorityNormal,
+    };
+
+    modbus_server_485.huart = &huart3;
+    modbus_server_ch340.huart = &huart1;
+
+    if (osThreadNew(modbus_task, &modbus_server_485, &task_attr_485) == NULL)
     {
-        LOG_E("Modbus task creation failed");
+        LOG_E("Modbus 485 task creation failed");
+    }
+
+    if (osThreadNew(modbus_task, &modbus_server_ch340, &task_attr_ch340) == NULL)
+    {
+        LOG_E("Modbus CH340 task creation failed");
     }
 }
