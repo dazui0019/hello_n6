@@ -32,9 +32,9 @@ typedef int (*modbus_entry_write_t)(void *ctx, uint16_t offset, uint16_t count,
 /* Entry：模块内部的参数条目。 */
 typedef struct
 {
-    uint16_t offset;
-    uint16_t count;
-    void *data;
+    uint16_t offset;     /* 相对 Region 起点的寄存器偏移 */
+    uint16_t count;      /* 占用的寄存器数量 */
+    size_t data_offset;  /* 相对 ctx 的字节偏移，用 offsetof(结构体类型, 成员) 定义 */
     modbus_reg_type_t type;
     modbus_reg_access_t access;
     bool full_write;
@@ -45,11 +45,11 @@ typedef struct
 const modbus_entry_t *modbus_entry_find(const modbus_entry_t *entries, size_t entry_count,
                                         uint16_t offset);
 
-/* offset 和 count 均以寄存器为单位，可从条目中间开始读，也可跨连续条目。
+/* ctx 指向映射表对应的结构体实例。offset 和 count 均以寄存器为单位。
  * U8/U16 每个元素占一个寄存器，U32 每个元素占两个寄存器，高字在前。
  * STRING 每个寄存器两个字符，高字节在前，遇到 NUL 后补零。 */
 int modbus_entry_read(const modbus_entry_t *entries, size_t entry_count,
-                      uint16_t offset, uint16_t count, uint16_t *data);
+                      uint16_t offset, uint16_t count, uint16_t *data, const void *ctx);
 
 /* 按区域内偏移逐条检查写权限和 full_write，再调用各条目的写入回调。
  * 出错立即返回，ctx 中可能已有部分修改，调用方仅在成功时提交副本。 */

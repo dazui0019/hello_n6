@@ -23,9 +23,9 @@ const modbus_entry_t *modbus_entry_find(const modbus_entry_t *entries, size_t en
 }
 
 int modbus_entry_read(const modbus_entry_t *entries, size_t entry_count,
-                      uint16_t offset, uint16_t count, uint16_t *data)
+                      uint16_t offset, uint16_t count, uint16_t *data, const void *ctx)
 {
-    if (data == NULL || count == 0)
+    if (data == NULL || ctx == NULL || count == 0)
     {
         return NMBS_EXCEPTION_ILLEGAL_DATA_VALUE;
     }
@@ -38,11 +38,12 @@ int modbus_entry_read(const modbus_entry_t *entries, size_t entry_count,
     {
         const uint16_t current = offset + done;
         const modbus_entry_t *entry = modbus_entry_find(entries, entry_count, current);
-        if (entry == NULL || entry->data == NULL || !(entry->access & MODBUS_REG_RO))
+        if (entry == NULL || !(entry->access & MODBUS_REG_RO))
         {
             return NMBS_EXCEPTION_ILLEGAL_DATA_ADDRESS;
         }
 
+        const uint8_t *field = (const uint8_t *)ctx + entry->data_offset;
         const size_t pos = current - entry->offset;
         size_t words = entry->count - pos;
         if (words > count - done)
@@ -55,11 +56,11 @@ int modbus_entry_read(const modbus_entry_t *entries, size_t entry_count,
         case MODBUS_TYPE_U8:
             for (size_t i = 0; i < words; ++i)
             {
-                data[done + i] = ((const uint8_t *)entry->data)[pos + i];
+                data[done + i] = field[pos + i];
             }
             break;
         case MODBUS_TYPE_U16:
-            memcpy(data + done, (const uint16_t *)entry->data + pos, words * sizeof(*data));
+            memcpy(data + done, field + pos * sizeof(*data), words * sizeof(*data));
             break;
         case MODBUS_TYPE_U32:
             if (entry->count % 2 != 0)
@@ -69,7 +70,8 @@ int modbus_entry_read(const modbus_entry_t *entries, size_t entry_count,
             for (size_t i = 0; i < words; )
             {
                 const size_t index = pos + i;
-                const uint32_t value = ((const uint32_t *)entry->data)[index / 2];
+                uint32_t value;
+                memcpy(&value, field + (index / 2) * sizeof(value), sizeof(value));
                 if (index % 2 == 0)
                 {
                     data[done + i++] = (uint16_t)(value >> 16);
@@ -82,7 +84,7 @@ int modbus_entry_read(const modbus_entry_t *entries, size_t entry_count,
             break;
         case MODBUS_TYPE_STRING:
         {
-            const unsigned char *str = entry->data;
+            const unsigned char *str = field;
             const size_t capacity = 2U * entry->count;
             size_t len = 0;
             while (len < capacity && str[len] != 0)
