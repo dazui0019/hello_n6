@@ -12,9 +12,9 @@
 
 LOG_MODULE_REGISTER(conf_modbus_server);
 
-static nmbs_t modbus;
-static lwrb_t rx_rb;
-static uint8_t rx_buffer[RX_RB_SIZE];
+static nmbs_t modbus_server_485;
+static lwrb_t rx_rb_485;
+static uint8_t rx_buffer_485[RX_RB_SIZE];
 
 static int32_t modbus_read(uint8_t *buffer, uint16_t count, int32_t timeout_ms, void *arg)
 {
@@ -27,7 +27,7 @@ static int32_t modbus_read(uint8_t *buffer, uint16_t count, int32_t timeout_ms, 
 
     while (received < count)
     {
-        received += lwrb_read(&rx_rb, buffer + received, count - received);
+        received += lwrb_read(&rx_rb_485, buffer + received, count - received);
         if (received == count || timeout_ms == 0)
         {
             break;
@@ -118,7 +118,7 @@ static nmbs_error write_single_register(uint16_t address, uint16_t value, uint8_
     return write_multiple_registers(address, 1, &value, unit_id, arg);
 }
 
-static void modbus_task(void *argument)
+static void modbus_485_task(void *argument)
 {
     (void)argument;
     osSemaphoreId_t rx_sem = osSemaphoreNew(1, 0, NULL);
@@ -141,33 +141,33 @@ static void modbus_task(void *argument)
     callbacks.write_single_register = write_single_register;
     callbacks.write_multiple_registers = write_multiple_registers;
 
-    if (nmbs_server_create(&modbus, MODBUS_SLAVE_ADDRESS, &platform, &callbacks) != NMBS_ERROR_NONE ||
-        !lwrb_init(&rx_rb, rx_buffer, sizeof(rx_buffer)) ||
-        !dev_conf_port_init(&rx_rb, rx_sem))
+    if (nmbs_server_create(&modbus_server_485, MODBUS_SLAVE_ADDRESS, &platform, &callbacks) != NMBS_ERROR_NONE ||
+        !lwrb_init(&rx_rb_485, rx_buffer_485, sizeof(rx_buffer_485)) ||
+        !dev_conf_port_init(&rx_rb_485, rx_sem))
     {
         LOG_E("Modbus server initialization failed");
         (void)osSemaphoreDelete(rx_sem);
         osThreadExit();
     }
 
-    nmbs_set_read_timeout(&modbus, -1);
-    nmbs_set_byte_timeout(&modbus, MODBUS_BYTE_TIMEOUT_MS);
+    nmbs_set_read_timeout(&modbus_server_485, -1);
+    nmbs_set_byte_timeout(&modbus_server_485, MODBUS_BYTE_TIMEOUT_MS);
 
     for (;;)
     {
-        (void)nmbs_server_poll(&modbus);
+        (void)nmbs_server_poll(&modbus_server_485);
     }
 }
 
 void modbus_server_init(void)
 {
-    static const osThreadAttr_t task_attributes = {
-        .name = "devConfModbus",
+    static const osThreadAttr_t task_attr_485 = {
+        .name = "modbus_485",
         .stack_size = 4*256U,
         .priority = osPriorityNormal,
     };
 
-    if (osThreadNew(modbus_task, NULL, &task_attributes) == NULL)
+    if (osThreadNew(modbus_485_task, NULL, &task_attr_485) == NULL)
     {
         LOG_E("Modbus task creation failed");
     }
