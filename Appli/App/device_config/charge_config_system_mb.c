@@ -1,4 +1,5 @@
 #include "charge_config_system_mb.h"
+#include "conf_mb_server.h"
 #include "modbus_reg_map.h"
 #include "nanomodbus.h"
 #include "log.h"
@@ -78,12 +79,24 @@ int charge_config_system_mb_read(uint16_t offset, uint16_t count, uint16_t *data
         return NMBS_EXCEPTION_SERVER_DEVICE_FAILURE;
     }
     LOG_ASYNC_D("mb read: [%d](%d)", offset, count);
-    return modbus_entry_read(entries, entry_count, offset, count, data, s_system);
+    if (!charge_config_lock())
+    {
+        return NMBS_EXCEPTION_SERVER_DEVICE_FAILURE;
+    }
+
+    const int result = modbus_entry_read(entries, entry_count, offset, count, data, s_system);
+    charge_config_unlock();
+    return result;
 }
 
 int charge_config_system_mb_write(uint16_t offset, uint16_t count, const uint16_t *data)
 {
     if (s_system == NULL)
+    {
+        return NMBS_EXCEPTION_SERVER_DEVICE_FAILURE;
+    }
+
+    if (!charge_config_lock())
     {
         return NMBS_EXCEPTION_SERVER_DEVICE_FAILURE;
     }
@@ -95,5 +108,6 @@ int charge_config_system_mb_write(uint16_t offset, uint16_t count, const uint16_
     {
         *s_system = pending;
     }
+    charge_config_unlock();
     return result;
 }

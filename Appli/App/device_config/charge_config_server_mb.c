@@ -1,4 +1,5 @@
 #include "charge_config_server_mb.h"
+#include "conf_mb_server.h"
 #include "modbus_reg_map.h"
 #include "nanomodbus.h"
 
@@ -90,7 +91,14 @@ int charge_config_server_mb_read(uint16_t offset, uint16_t count, uint16_t *data
     {
         return NMBS_EXCEPTION_SERVER_DEVICE_FAILURE;
     }
-    return modbus_entry_read(entries, entry_count, offset, count, data, s_server);
+    if (!charge_config_lock())
+    {
+        return NMBS_EXCEPTION_SERVER_DEVICE_FAILURE;
+    }
+
+    const int result = modbus_entry_read(entries, entry_count, offset, count, data, s_server);
+    charge_config_unlock();
+    return result;
 }
 
 int charge_config_server_mb_write(uint16_t offset, uint16_t count, const uint16_t *data)
@@ -100,7 +108,12 @@ int charge_config_server_mb_write(uint16_t offset, uint16_t count, const uint16_
         return NMBS_EXCEPTION_SERVER_DEVICE_FAILURE;
     }
 
-    /* 从站任务串行处理请求，静态副本避免占用任务栈。 */
+    if (!charge_config_lock())
+    {
+        return NMBS_EXCEPTION_SERVER_DEVICE_FAILURE;
+    }
+
+    /* 锁内复用静态副本，避免占用任务栈。 */
     static CONFIG_SERVER_T pending;
     pending = *s_server;
     const int result = modbus_entry_write(entries, entry_count, offset, count, data, &pending);
@@ -108,5 +121,6 @@ int charge_config_server_mb_write(uint16_t offset, uint16_t count, const uint16_
     {
         *s_server = pending;
     }
+    charge_config_unlock();
     return result;
 }

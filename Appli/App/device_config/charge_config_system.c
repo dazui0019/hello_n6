@@ -9,6 +9,7 @@
 
 #include "charge_config_system.h"
 #include "charge_config_system_mb.h"
+#include "conf_mb_server.h"
 
 #include <stddef.h>
 #include <string.h>
@@ -52,10 +53,11 @@ void charge_config_system_save(void)
 
 void charge_config_system_get(CHARGE_CONFIG_SYSTEM_T *config)
 {
-    if (config == NULL)
+    if (config == NULL || !charge_config_lock())
     {
         return;
     }
 
     memcpy(config, &s_config.data, sizeof(*config));
+    charge_config_unlock();
 }
