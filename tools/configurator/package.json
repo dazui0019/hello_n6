@@ -1,0 +1,27 @@
+{
+  "name": "n6-configurator",
+  "version": "0.1.0",
+  "private": true,
+  "main": "out/desktop/main.js",
+  "scripts": {
+    "build": "node launch.cjs --build",
+    "start": "node launch.cjs",
+    "test": "npm run build && node --test tests/protocol.test.cjs && node tests/smoke.cjs"
+  },
+  "dependencies": {
+    "@element-plus/icons-vue": "^2.3.2",
+    "element-plus": "^2.14.10",
+    "modbus-serial": "^8.0.25",
+    "serialport": "^13.0.0",
+    "vue": "^3.5.48"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.5",
+    "@vitejs/plugin-vue": "^6.1.2",
+    "electron": "^45.5.0",
+    "playwright-core": "^1.66.1",
+    "typescript": "5.9",
+    "vite": "^7.3.8",
+    "vue-tsc": "^3.4.4"
+  }
+}

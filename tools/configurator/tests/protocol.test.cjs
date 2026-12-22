@@ -1,0 +1,68 @@
+const test = require('node:test')
+const assert = require('node:assert/strict')
+const { groups, regions, encode, decode, importSettings } = require('../out/shared/config')
+const { Session } = require('../out/desktop/session')
+const [system,server] = regions
+const [addr,baud,mac] = system.entries
+const [url,key,vendor] = server.entries
+
+test('FC03 skips the write-only gap',()=>{
+  assert.deepEqual(regions.flatMap(groups).map(g=>[g.start,g.count]),[[0,4],[256,64],[352,32]])
+})
+
+test('numeric ranges and word order',()=>{
+  assert.deepEqual(encode(baud,115200),[1,0xc200])
+  assert.equal(decode(baud,[1,0xc200]),115200)
+  for(const [field,v] of [[addr,0],[addr,248],[addr,1.1],[baud,57600],[mac,2]])
+    assert.throws(()=>encode(field,v))
+  assert.throws(()=>decode(baud,[1]))
+})
+
+test('ASCII strings have a terminator and zero padding',()=>{
+  assert.deepEqual(encode(vendor,'ABC').slice(0,3),[0x4142,0x4300,0])
+  for(const e of [url,key,vendor]){
+    const max='x'.repeat(e.count*2-1)
+    assert.equal(decode(e,encode(e,max)),max)
+    for(const s of [max+'x','中','x\0y'])assert.throws(()=>encode(e,s))
+    assert.throws(()=>decode(e,Array(e.count).fill(0x4141)))
+  }
+})
+
+test('imports reject wrong pages, secrets and invalid values',()=>{
+  const input={version:1,page:'server',values:{vendor:'Open'}}
+  assert.deepEqual(importSettings(server,input),input.values)
+  assert.throws(()=>importSettings(system,input))
+  for(const values of [{http_auth_key:'abc'},{vendor:42},{unknown:'abc'}])
+    assert.throws(()=>importSettings(server,{...input,values}))
+})
+
+test('RTU requests are serialized, verified and redacted',async t=>{
+  const log=[]
+  const session=new Session(f=>log.push(f),()=>assert.fail('unexpected disconnect'))
+  t.after(()=>session.close())
+  const run=async cmd=>{
+    const r=await session.send(cmd)
+    assert.ok(r.ok,r.error)
+    return r.values
+  }
+  await run({op:'connect',settings:{port:'sim',unit:1,baud:115200}})
+  const results=await Promise.all([
+    run({op:'read',page:'system'}),
+    run({op:'write',key:mac.key,value:1}),
+    run({op:'write',key:baud.key,value:19200}),
+    run({op:'write',key:key.key,value:'HiddenABC'}),
+    run({op:'read',page:'server'})
+  ])
+  assert.equal(results[0].modbus_baudrate,115200)
+  assert.equal(results[1].mac_auth_enabled,1)
+  assert.equal(results[2].modbus_baudrate,19200)
+  assert.deepEqual(results[3],{})
+  assert.deepEqual(results[4],{ocpp_url:'',vendor:'',model:''})
+  const tx=log.filter(f=>f.dir==='TX').map(f=>f.text)
+  assert.equal(tx[0],'01 03 00 00 00 04 44 09')
+  assert.match(tx[1],/^01 06 00 03 00 01 /)
+  assert.match(tx[3],/^01 10 00 01 00 02 04 00 00 4B 00 /)
+  assert.match(tx[5],/已隐藏/)
+  assert.doesNotMatch(JSON.stringify(log),/HiddenABC|48 69 64 64/i)
+  assert.equal(tx.length,8)
+})

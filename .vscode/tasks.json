@@ -45,6 +45,19 @@
             "problemMatcher": []
         },
         {
+            "label": "N6 Config: Start",
+            "type": "process",
+            "command": "node",
+            "args": ["launch.cjs"],
+            "options": {
+                "cwd": "${workspaceFolder}/tools/configurator"
+            },
+            "presentation": {
+                "panel": "dedicated"
+            },
+            "problemMatcher": []
+        },
+        {
             "label": "CubeMX: Open Project",
             "type": "process",
             "command": "D:/ProgramFiles/STMicroelectronics/STM32CubeMX/STM32CubeMX.exe",

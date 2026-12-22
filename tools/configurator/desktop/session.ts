@@ -1,0 +1,132 @@
+import ModbusRTU from 'modbus-serial'
+import { SerialPort } from 'serialport'
+import { Simulator } from './simulator'
+import { regions, fields, groups, encode, decode } from '../shared/config'
+import type { Command, Frame, Settings, Result, Values } from '../shared/config'
+
+export async function ports(){
+  return (await SerialPort.list()).map(p=>p.path).sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}))
+}
+
+type Trace = {
+  request?:Uint8Array; responses?:Uint8Array[]
+  modbusRequest?:Uint8Array; modbusResponses?:Uint8Array[]
+}
+function explain(err:unknown){
+  const e=err as {modbusCode?:number;message?:string}
+  if (e?.modbusCode) {
+    const code=e.modbusCode
+    return '异常 '+String(code).padStart(2,'0')+' · '+(['','不支持的功能码','非法地址或无权限','参数值或长度非法','从站设备故障'][code] || '设备异常')
+  }
+  if (/timed out|timeout/i.test(e?.message || '')) return '响应超时，请检查站号、波特率和接线'
+  return e?.message || '通信失败'
+}
+
+export class Session {
+  private client?:ModbusRTU
+  private queue = Promise.resolve()
+  constructor(private log:(f:Frame)=>void,private lost:()=>void){}
+  send(cmd:Command):Promise<Result>{
+    const job = this.queue.then(async()=>{
+      try {
+        const values = await this.run(cmd)
+        return {ok:true, values, connected:!!this.client?.isOpen}
+      } catch(error){
+        const message=explain(error)
+        this.frame('ERR',message)
+        return {ok:false, error:message, connected:!!this.client?.isOpen}
+      }
+    })
+    this.queue = job.then(()=>{},()=>{})
+    return job
+  }
+
+  private frame(dir:Frame['dir'],text:string){
+    this.log({dir,text,time:new Date().toTimeString().slice(0,8)})
+  }
+
+  private async trace<T>(request:Promise<T>,secret=false):Promise<T>{
+    let trace:Trace={}
+    try {
+      const reply=await request
+      trace=reply as Trace
+      return reply
+    } catch(err) {
+      trace=err as Trace
+      throw err
+    } finally {
+      const hex=(bytes:Uint8Array)=>Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join(' ').toUpperCase()
+      const tx=trace?.request ?? trace?.modbusRequest
+      if (tx) this.frame('TX',secret?'FC16 · HTTP 认证密钥 · 内容已隐藏':hex(tx))
+      for (const rx of trace?.responses ?? trace?.modbusResponses ?? [])
+        this.frame('RX',secret?'密钥写入响应 · 内容已隐藏':hex(rx))
+    }
+  }
+
+  private async connect({port,baud,unit}:Settings){
+    if(this.client) throw new Error('请先断开当前连接')
+    if(![9600,19200,115200].includes(baud) || !Number.isInteger(unit) || unit<1 || unit>247)
+      throw new Error('请检查波特率和站号')
+    const demo=port==='sim'
+    if(!demo && !(await ports()).includes(port)) throw new Error('找不到串口，请刷新列表')
+    const client=new ModbusRTU(demo?new Simulator():undefined)
+    const drop=()=>{
+      if (this.client!==client) return
+      this.client=undefined
+      if(client.isOpen) client.close(()=>{})
+      this.lost()
+    }
+    client.on('close',drop)
+    client.on('error',drop)
+    if(demo) client.open()
+    else await client.connectRTUBuffered(port,{baudRate:baud,dataBits:8,parity:'none',stopBits:1})
+    client.setID(unit)
+    client.setTimeout(1200)
+    Object.assign(client,{isDebugEnabled:true})
+    this.client=client
+  }
+
+  async close(){
+    const client=this.client
+    this.client=undefined
+    if(client?.isOpen) await new Promise<void>(resolve=>client.close(()=>resolve()))
+  }
+
+  private async run(cmd:Command):Promise<Values|undefined>{
+    if (cmd.op==='connect') {await this.connect(cmd.settings); return}
+    if (cmd.op==='disconnect') {await this.close();return}
+    const c=this.client
+    if(!c?.isOpen) throw new Error('请先连接设备')
+    if(cmd.op==='read'){
+      const page=regions.find(p=>p.id===cmd.page)
+      if(!page) throw new Error('未知配置页')
+      const values:Values={}
+      for(const g of groups(page)){
+        const {data}=await this.trace(c.readHoldingRegisters(g.start,g.count))
+        for(const e of g.entries) {
+          const pos=page.start+e.offset-g.start
+          values[e.key]=decode(e,data.slice(pos,pos+e.count))
+        }
+      }
+      return values
+    }
+    if(cmd.op!=='write') throw new Error('未知操作')
+    const field=fields.find(f=>f.entry.key===cmd.key)
+    if(!field || field.entry.access==='RO') throw new Error('该参数不可写入')
+    const {entry,address}=field
+    const words=encode(entry,cmd.value)
+    const secret=entry.access==='WO'
+    if(words.length===1){
+      const result=await this.trace(c.writeRegister(address,words[0]),secret)
+      if(result.address!==address || result.value!==words[0]) throw new Error('单写响应不匹配')
+    } else {
+      const result=await this.trace(c.writeRegisters(address,words),secret)
+      if(result.address!==address || result.length!==words.length) throw new Error('多写响应不匹配')
+    }
+    if(secret) return {}
+    const {data}=await this.trace(c.readHoldingRegisters(address,words.length))
+    const actual=decode(entry,data)
+    if (actual!==cmd.value) throw new Error(entry.name+' 回读不一致，请重新读取')
+    return {[entry.key]:actual}
+  }
+}
