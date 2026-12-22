@@ -1,8 +1,7 @@
 /**
  * @file    charge_config_server.h
  * @brief   服务器相关配置读取接口
- * @note    集中定义后台服务器连接参数，数据来源为配置表（EEPROM/配置文件等），
- *          上电初始化后只读，运行期不允许修改；
+ * @note    集中定义后台服务器连接参数，Modbus 写入更新 RAM 镜像。
  *          字符串字段均为 0 结尾的 ASCII 串，未配置时为空串。
  */
 
@@ -14,7 +13,6 @@ extern "C" {
 #endif
 
 #include <stdint.h>
-#include "modbus_reg_map.h"
 
 /** OCPP URL 最大长度（含结尾 0） */
 #define CHARGE_CONFIG_OCPP_URL_MAX_LEN     128U
@@ -30,8 +28,7 @@ extern "C" {
 
 /**
  * @brief 服务器配置
- * @note  所有字段为只读快照，一次读取后由调用方保存，
- *        避免在循环任务中反复访问配置文件。
+ * @note  调用方获取的快照不会随 RAM 镜像更新。
  */
 typedef struct
 {
@@ -52,6 +49,9 @@ typedef struct
     CONFIG_SERVER_T server;
     char reserved[CHARGE_CONFIG_SERVER_BLOCK_SIZE - sizeof(CONFIG_SERVER_T)];
 } CHARGE_CONFIG_SERVER_T;
+
+void charge_config_server_init(void);
+void charge_config_server_get(CHARGE_CONFIG_SERVER_T *config);
 
 #ifdef __cplusplus
 }

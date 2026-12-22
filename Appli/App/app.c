@@ -5,6 +5,7 @@
 #include "log.h"
 #include "shell.h"
 #include "charge_config_system.h"
+#include "charge_config_server.h"
 #include "conf_mb_server.h"
 #include "modbus_server.h"
 #include "storage_eeprom.h"
@@ -16,6 +17,7 @@ void AppMainTask(void *argument)
     log_init();
     shell_init();
     charge_config_system_init();
+    charge_config_server_init();
     conf_mb_init();
     modbus_server_init();
     storage_eeprom_init();
