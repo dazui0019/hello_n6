@@ -8,8 +8,7 @@
  */
 
 #include "charge_config_system.h"
-#include "charge_config_system_mb.h"
-#include "conf_mb_server.h"
+#include "charge_config_internal.h"
 
 #include <stddef.h>
 #include <string.h>
@@ -42,8 +41,6 @@ void charge_config_system_init(void)
     memset(&s_config, 0, sizeof(s_config));
     s_config.data.system.modbus_slave_addr = 1;
     s_config.data.system.modbus_baudrate = 115200;
-
-    charge_config_system_mb_init(&s_config.data.system);
 }
 
 void charge_config_system_save(void)
@@ -60,4 +57,9 @@ void charge_config_system_get(CHARGE_CONFIG_SYSTEM_T *config)
 
     memcpy(config, &s_config.data, sizeof(*config));
     charge_config_unlock();
+}
+
+CONFIG_SYSTEM_T *charge_config_system_instance(void)
+{
+    return &s_config.data.system;
 }

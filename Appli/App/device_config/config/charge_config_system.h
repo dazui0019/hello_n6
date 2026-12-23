@@ -14,7 +14,7 @@ extern "C" {
 #endif
 
 #include <stdint.h>
-#include "modbus_reg_map.h"
+#include "charge_config_limits.h"
 
 /**
  * @brief 系统配置
@@ -33,7 +33,7 @@ typedef struct
     uint8_t rfid_auth_enabled;         /**< RFID 鉴权是否启用 */
 
     /* ---- 分体机 CAN ---- */
-    uint8_t split_can_addr[2]; /**< 分体机枪头 CAN 地址，索引 0/1 对应 1 枪/2 枪 */
+    uint8_t split_can_addr[CHARGE_CONNECTOR_NUM]; /**< 分体机枪头 CAN 地址，索引 0/1 对应 1 枪/2 枪 */
 } CONFIG_SYSTEM_T;
 
 /**
@@ -49,6 +49,7 @@ typedef struct
 } CHARGE_CONFIG_SYSTEM_T;
 
 void charge_config_system_init(void);
+void charge_config_system_get(CHARGE_CONFIG_SYSTEM_T *config);
 
 #ifdef __cplusplus
 }

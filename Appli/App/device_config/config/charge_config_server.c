@@ -8,8 +8,7 @@
  */
 
 #include "charge_config_server.h"
-#include "charge_config_server_mb.h"
-#include "conf_mb_server.h"
+#include "charge_config_internal.h"
 
 #include <stddef.h>
 #include <string.h>
@@ -41,7 +40,6 @@ void charge_config_server_init(void)
 {
     /* 默认值即全 0（空串） */
     memset(&s_config, 0, sizeof(s_config));
-    charge_config_server_mb_init(&s_config.data.server);
 }
 
 void charge_config_server_save(void)
@@ -58,4 +56,9 @@ void charge_config_server_get(CHARGE_CONFIG_SERVER_T *config)
 
     memcpy(config, &s_config.data, sizeof(*config));
     charge_config_unlock();
+}
+
+CONFIG_SERVER_T *charge_config_server_instance(void)
+{
+    return &s_config.data.server;
 }

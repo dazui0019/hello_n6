@@ -1,10 +1,7 @@
 #include "charge_config_server_mb.h"
-#include "conf_mb_server.h"
-#include "modbus_reg_map.h"
-#include "nanomodbus.h"
+#include "config_table_internal.h"
 
-#include <stddef.h>
-
+typedef CONFIG_SERVER_T CONFIG_T;
 static CONFIG_SERVER_T *s_server;
 
 enum
@@ -16,17 +13,11 @@ enum
 };
 
 static const modbus_entry_t entries[] = {
-    {REG_OCPP_URL, CHARGE_CONFIG_OCPP_URL_MAX_LEN / 2, offsetof(CONFIG_SERVER_T, ocpp_url),
-     MODBUS_TYPE_STRING, MODBUS_REG_RW, true, NULL},
-    {REG_HTTP_AUTH_KEY, CHARGE_CONFIG_HTTP_AUTH_KEY_MAX_LEN / 2, offsetof(CONFIG_SERVER_T, http_auth_key),
-     MODBUS_TYPE_STRING, MODBUS_REG_WO, true, NULL},
-    {REG_VENDOR, CHARGE_CONFIG_VENDOR_MAX_LEN / 2, offsetof(CONFIG_SERVER_T, vendor),
-     MODBUS_TYPE_STRING, MODBUS_REG_RW, true, NULL},
-    {REG_MODEL, CHARGE_CONFIG_MODEL_MAX_LEN / 2, offsetof(CONFIG_SERVER_T, model),
-     MODBUS_TYPE_STRING, MODBUS_REG_RW, true, NULL},
+    STRING(REG_OCPP_URL,      ocpp_url,      RW, NULL),
+    STRING(REG_HTTP_AUTH_KEY, http_auth_key, WO, NULL),
+    STRING(REG_VENDOR,        vendor,        RW, NULL),
+    STRING(REG_MODEL,         model,         RW, NULL),
 };
-
-static const size_t entry_count = sizeof(entries) / sizeof(entries[0]);
 
 void charge_config_server_mb_init(CONFIG_SERVER_T *config)
 {
@@ -44,7 +35,7 @@ int charge_config_server_mb_read(uint16_t offset, uint16_t count, uint16_t *data
         return NMBS_EXCEPTION_SERVER_DEVICE_FAILURE;
     }
 
-    const int result = modbus_entry_read(entries, entry_count, offset, count, data, s_server);
+    const int result = modbus_entry_read(entries, ENTRY_COUNT, offset, count, data, s_server);
     charge_config_unlock();
     return result;
 }
@@ -64,7 +55,7 @@ int charge_config_server_mb_write(uint16_t offset, uint16_t count, const uint16_
     /* 锁内复用静态副本，避免占用任务栈。 */
     static CONFIG_SERVER_T pending;
     pending = *s_server;
-    const int result = modbus_entry_write(entries, entry_count, offset, count, data, &pending);
+    const int result = modbus_entry_write(entries, ENTRY_COUNT, offset, count, data, &pending);
     if (result == NMBS_ERROR_NONE)
     {
         *s_server = pending;

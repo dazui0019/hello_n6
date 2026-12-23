@@ -1,12 +1,10 @@
 #include "charge_config_system_mb.h"
-#include "conf_mb_server.h"
-#include "modbus_reg_map.h"
-#include "nanomodbus.h"
+#include "config_table_internal.h"
 #include "log.h"
-#include <stddef.h>
 
 LOG_MODULE_REGISTER(mb_server, LOG_LEVEL_DBG);
 
+typedef CONFIG_SYSTEM_T CONFIG_T;
 static CONFIG_SYSTEM_T *s_system;
 
 enum
@@ -14,6 +12,11 @@ enum
     REG_SLAVE_ADDR = 0x00,
     REG_BAUDRATE   = 0x01,
     REG_MAC_AUTH   = 0x03,
+    REG_POWER_CTRL = 0x04,
+    REG_POS_AUTH   = 0x05,
+    REG_RFID_AUTH  = 0x06,
+    REG_CAN_ADDR_1 = 0x07,
+    REG_CAN_ADDR_2 = 0x08,
 };
 
 static int on_write_slave_addr(void *ctx, void *field)
@@ -42,20 +45,22 @@ static int on_write_baudrate(void *ctx, void *field)
     return NMBS_EXCEPTION_ILLEGAL_DATA_VALUE;
 }
 
-static int on_write_mac_auth(void *ctx, void *field)
+static int on_write_flag(void *ctx, void *field)
 {
     (void)ctx;
     return *(const uint8_t *)field <= 1 ? NMBS_ERROR_NONE : NMBS_EXCEPTION_ILLEGAL_DATA_VALUE;
 }
 
 static const modbus_entry_t entries[] = {
-    /* 寄存器偏移、数量、字段字节偏移、类型、权限、完整写、可选写入回调 */
-    {REG_SLAVE_ADDR, 1, offsetof(CONFIG_SYSTEM_T, modbus_slave_addr), MODBUS_TYPE_U8,  MODBUS_REG_RW, true, on_write_slave_addr},
-    {REG_BAUDRATE,   2, offsetof(CONFIG_SYSTEM_T, modbus_baudrate),   MODBUS_TYPE_U32, MODBUS_REG_RW, true, on_write_baudrate},
-    {REG_MAC_AUTH,   1, offsetof(CONFIG_SYSTEM_T, mac_auth_enabled),  MODBUS_TYPE_U8,  MODBUS_REG_RW, true, on_write_mac_auth},
+    ENTRY(REG_SLAVE_ADDR, modbus_slave_addr,         U8,  1, RW, on_write_slave_addr),
+    ENTRY(REG_BAUDRATE,   modbus_baudrate,           U32, 2, RW, on_write_baudrate),
+    ENTRY(REG_MAC_AUTH,   mac_auth_enabled,          U8,  1, RW, on_write_flag),
+    ENTRY(REG_POWER_CTRL, modbus_power_ctrl_enabled, U8,  1, RW, on_write_flag),
+    ENTRY(REG_POS_AUTH,   pos_auth_enabled,          U8,  1, RW, on_write_flag),
+    ENTRY(REG_RFID_AUTH,  rfid_auth_enabled,         U8,  1, RW, on_write_flag),
+    ENTRY(REG_CAN_ADDR_1, split_can_addr[0],         U8,  1, RW, NULL),
+    ENTRY(REG_CAN_ADDR_2, split_can_addr[1],         U8,  1, RW, NULL),
 };
-
-static const size_t entry_count = sizeof(entries) / sizeof(entries[0]);
 
 void charge_config_system_mb_init(CONFIG_SYSTEM_T *config)
 {
@@ -74,7 +79,7 @@ int charge_config_system_mb_read(uint16_t offset, uint16_t count, uint16_t *data
         return NMBS_EXCEPTION_SERVER_DEVICE_FAILURE;
     }
 
-    const int result = modbus_entry_read(entries, entry_count, offset, count, data, s_system);
+    const int result = modbus_entry_read(entries, ENTRY_COUNT, offset, count, data, s_system);
     charge_config_unlock();
     return result;
 }
@@ -93,7 +98,7 @@ int charge_config_system_mb_write(uint16_t offset, uint16_t count, const uint16_
 
     /* 先修改副本。任一参数校验失败时，整批写入均不生效。 */
     CONFIG_SYSTEM_T pending = *s_system;
-    const int result = modbus_entry_write(entries, entry_count, offset, count, data, &pending);
+    const int result = modbus_entry_write(entries, ENTRY_COUNT, offset, count, data, &pending);
     if (result == NMBS_ERROR_NONE)
     {
         *s_system = pending;
