@@ -62,6 +62,7 @@ void vPortFree(void *ptr);
   execFileSync('gcc',['-std=c11','-Wall','-Werror','-I'+temp,'-I'+config,'-I'+dataDir,'-I'+adapterDir,'-I'+modbus,
     '-I'+path.resolve(app,'../../Libraries/nanoMODBUS'),path.join(__dirname,'firmware.c'),
     ...tables,...sourcesIn(adapterDir),path.join(modbus,'modbus_entry.c'),path.join(modbus,'modbus_region.c'),
+    path.join(modbus,'modbus_map.c'),
     '-o',program],{stdio:'inherit'})
   execFileSync(program,[],{stdio:'inherit',timeout:15000})
 } finally {

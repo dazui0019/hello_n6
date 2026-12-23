@@ -9,6 +9,7 @@
 #include "charge_config_pos_mb.h"
 #include "modbus_entry.h"
 #include "conf_mb_server.h"
+#include "modbus_map.h"
 #include "modbus_region.h"
 
 static const modbus_region_t *current;
@@ -120,6 +121,8 @@ int main(void)
     uint16_t out[125];
     assert(charge_config_charging_mb_read(0, 1, out) == 4);
     conf_mb_init();
+    assert(!modbus_region_find(0x3000));
+    modbus_map_init();
     fail_alloc = true;
     assert(charge_config_charging_mb_write(6, 1, (uint16_t[]){80}) == 4);
     assert(!locked && !active && allocated == sizeof(CONFIG_CHARGING_T));

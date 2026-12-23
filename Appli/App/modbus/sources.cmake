@@ -1,5 +1,6 @@
 target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     "${CMAKE_CURRENT_LIST_DIR}/modbus_server.c"
+    "${CMAKE_CURRENT_LIST_DIR}/modbus_map.c"
     "${CMAKE_CURRENT_LIST_DIR}/modbus_region.c"
     "${CMAKE_CURRENT_LIST_DIR}/modbus_entry.c"
     "${CMAKE_CURRENT_LIST_DIR}/port/modbus_port.c"
