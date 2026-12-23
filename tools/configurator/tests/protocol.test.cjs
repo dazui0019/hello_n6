@@ -13,7 +13,9 @@ test('FC03 skips the write-only gap',()=>{
 test('numeric ranges and word order',()=>{
   assert.deepEqual(encode(baud,115200),[1,0xc200])
   assert.equal(decode(baud,[1,0xc200]),115200)
-  for(const [field,v] of [[addr,0],[addr,248],[addr,1.1],[baud,57600],[mac,2]])
+  for(const rate of [9600,19200,38400,57600,115200,230400,460800,921600])
+    assert.equal(decode(baud,encode(baud,rate)),rate)
+  for(const [field,v] of [[addr,0],[addr,248],[addr,1.1],[baud,12345],[baud,921601],[mac,2]])
     assert.throws(()=>encode(field,v))
   assert.throws(()=>decode(baud,[1]))
 })

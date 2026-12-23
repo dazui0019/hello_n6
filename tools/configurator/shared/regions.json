@@ -4,7 +4,7 @@
     "note": "站号与波特率仅更新配置值，当前串口连接参数保持不变。",
     "entries": [
       { "key": "modbus_slave_addr", "name": "从站地址", "offset": "0x00", "count": 1, "type": "uint8", "access": "RW", "widget": "number", "min": 1, "max": 247, "initial": 1 },
-      { "key": "modbus_baudrate", "name": "通信波特率", "offset": "0x01", "count": 2, "type": "uint32", "access": "RW", "widget": "select", "options": [9600,19200,115200], "initial": 115200 },
+      { "key": "modbus_baudrate", "name": "通信波特率", "offset": "0x01", "count": 2, "type": "uint32", "access": "RW", "widget": "select", "options": [9600,19200,38400,57600,115200,230400,460800,921600], "initial": 115200 },
       { "key": "mac_auth_enabled", "name": "MAC 鉴权", "offset": "0x03", "count": 1, "type": "uint8", "access": "RW", "widget": "switch", "min": 0, "max": 1, "initial": 0 }
     ]
   },
