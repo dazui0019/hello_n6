@@ -6,8 +6,25 @@ const [system,server] = regions
 const [addr,baud,mac] = system.entries
 const [url,key,vendor] = server.entries
 
-test('FC03 skips the write-only gap',()=>{
+test('page reads skip the write-only range to save bandwidth',()=>{
   assert.deepEqual(regions.flatMap(groups).map(g=>[g.start,g.count]),[[0,4],[256,64],[352,32]])
+})
+
+test('FC03 masks only write-only registers and rejects unmapped addresses',async t=>{
+  const ModbusRTU = require('modbus-serial')
+  const { Simulator } = require('../out/desktop/simulator')
+  const client = new ModbusRTU(new Simulator())
+  client.open()
+  client.setID(1)
+  client.setTimeout(1000)
+  t.after(()=>client.close(()=>{}))
+  await client.writeRegisters(0x100,encode(url,'a'.repeat(127)))
+  await client.writeRegisters(0x140,encode(key,'HiddenABC'))
+  await client.writeRegisters(0x160,encode(vendor,'AB'))
+  assert.deepEqual((await client.readHoldingRegisters(0x140,1)).data,[0])
+  assert.deepEqual((await client.readHoldingRegisters(0x13f,34)).data,
+    [0x6100,...Array(32).fill(0),0x4142])
+  await assert.rejects(client.readHoldingRegisters(0x17f,2),{modbusCode:2})
 })
 
 test('numeric ranges and word order',()=>{

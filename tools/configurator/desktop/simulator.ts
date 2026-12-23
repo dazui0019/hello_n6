@@ -17,7 +17,9 @@ export class Simulator extends EventEmitter {
   constructor(){
     super()
     for (const {address,entry} of fields) {
-      if (entry.access !== 'WO') encode(entry,entry.initial).forEach((v,i)=>this.words.set(address+i,v))
+      // 只写地址始终映射为零，不保存密钥内容。
+      const initial = entry.access === 'WO' ? Array<number>(entry.count).fill(0) : encode(entry,entry.initial)
+      initial.forEach((v,i)=>this.words.set(address+i,v))
     }
   }
   open(cb:()=>void){ this.isOpen = true; cb() }
