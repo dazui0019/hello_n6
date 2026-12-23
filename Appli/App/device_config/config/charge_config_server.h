@@ -12,6 +12,7 @@
 extern "C" {
 #endif
 
+#include <stdbool.h>
 #include <stdint.h>
 
 /** OCPP URL 最大长度（含结尾 0） */
@@ -51,7 +52,7 @@ typedef struct
 } CHARGE_CONFIG_SERVER_T;
 
 void charge_config_server_init(void);
-void charge_config_server_get(CHARGE_CONFIG_SERVER_T *config);
+bool charge_config_server_get(CONFIG_SERVER_T *out);
 
 #ifdef __cplusplus
 }

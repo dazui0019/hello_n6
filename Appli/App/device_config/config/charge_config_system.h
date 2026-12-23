@@ -13,6 +13,7 @@
 extern "C" {
 #endif
 
+#include <stdbool.h>
 #include <stdint.h>
 #include "charge_config_limits.h"
 
@@ -49,7 +50,7 @@ typedef struct
 } CHARGE_CONFIG_SYSTEM_T;
 
 void charge_config_system_init(void);
-void charge_config_system_get(CHARGE_CONFIG_SYSTEM_T *config);
+bool charge_config_system_get(CONFIG_SYSTEM_T *out);
 
 #ifdef __cplusplus
 }
