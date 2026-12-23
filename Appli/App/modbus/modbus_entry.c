@@ -108,6 +108,70 @@ int modbus_entry_read(const modbus_entry_t *entries, size_t entry_count,
     return NMBS_ERROR_NONE;
 }
 
+static int write_field(const modbus_entry_t *entry, uint8_t *field, size_t pos,
+                       size_t words, const uint16_t *data)
+{
+    switch (entry->type)
+    {
+    case MODBUS_TYPE_U8:
+        for (size_t i = 0; i < words; ++i)
+        {
+            if (data[i] > UINT8_MAX)
+            {
+                return NMBS_EXCEPTION_ILLEGAL_DATA_VALUE;
+            }
+            field[pos + i] = (uint8_t)data[i];
+        }
+        break;
+    case MODBUS_TYPE_U16:
+        memcpy(field + pos * sizeof(*data), data, words * sizeof(*data));
+        break;
+    case MODBUS_TYPE_U32:
+        if (entry->count % 2 != 0)
+        {
+            return NMBS_EXCEPTION_ILLEGAL_DATA_ADDRESS;
+        }
+        for (size_t i = 0; i < words; ++i)
+        {
+            const size_t index = pos + i;
+            uint8_t *dest = field + (index / 2) * sizeof(uint32_t);
+            /* 高字在前。允许部分写入时，保留未覆盖的半字。 */
+            uint32_t value;
+            memcpy(&value, dest, sizeof(value));
+            value = index % 2 == 0 ? ((uint32_t)data[i] << 16) | (value & 0xFFFFU)
+                                   : (value & 0xFFFF0000U) | data[i];
+            memcpy(dest, &value, sizeof(value));
+        }
+        break;
+    case MODBUS_TYPE_STRING:
+    {
+        const size_t capacity = 2U * entry->count;
+        for (size_t i = 0; i < words; ++i)
+        {
+            field[2 * (pos + i)] = (uint8_t)(data[i] >> 8);
+            field[2 * (pos + i) + 1] = (uint8_t)data[i];
+        }
+        /* 校验整个字段，首个 NUL 之后统一补零。 */
+        for (size_t i = 0; i < capacity; ++i)
+        {
+            if (field[i] == 0)
+            {
+                memset(field + i, 0, capacity - i);
+                return NMBS_ERROR_NONE;
+            }
+            if (field[i] > 0x7F)
+            {
+                return NMBS_EXCEPTION_ILLEGAL_DATA_VALUE;
+            }
+        }
+        return NMBS_EXCEPTION_ILLEGAL_DATA_VALUE;
+    }
+    default:
+        return NMBS_EXCEPTION_ILLEGAL_DATA_ADDRESS;
+    }
+    return NMBS_ERROR_NONE;
+}
+
 int modbus_entry_write(const modbus_entry_t *entries, size_t entry_count,
                        uint16_t offset, uint16_t count, const uint16_t *data, void *ctx)
 {
@@ -124,7 +188,7 @@ int modbus_entry_write(const modbus_entry_t *entries, size_t entry_count,
     {
         const uint16_t current = offset + done; /* 当前处理的寄存器起始地址 */
         const modbus_entry_t *entry = modbus_entry_find(entries, entry_count, current);
-        if (entry == NULL || !(entry->access & MODBUS_REG_WO) || entry->write == NULL)
+        if (entry == NULL || !(entry->access & MODBUS_REG_WO))
         {
             return NMBS_EXCEPTION_ILLEGAL_DATA_ADDRESS;
         }
@@ -145,7 +209,12 @@ int modbus_entry_write(const modbus_entry_t *entries, size_t entry_count,
             return NMBS_EXCEPTION_ILLEGAL_DATA_VALUE;
         }
 
-        const int result = entry->write(ctx, pos, words, data + done);
+        uint8_t *field = (uint8_t *)ctx + entry->data_offset;
+        int result = write_field(entry, field, pos, words, data + done);
+        if (result == NMBS_ERROR_NONE && entry->on_write != NULL)
+        {
+            result = entry->on_write(ctx, field);
+        }
         if (result != NMBS_ERROR_NONE)
         {
             return result;

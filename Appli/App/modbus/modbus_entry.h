@@ -24,10 +24,10 @@ typedef enum
     MODBUS_REG_RW = MODBUS_REG_RO | MODBUS_REG_WO
 } modbus_reg_access_t;
 
-/* offset 相对当前参数起点，count 为本次写入该参数的寄存器数。
- * 回调校验数据并更新 ctx 指向的待提交副本，成功返回 0，失败返回 Modbus 异常码。 */
-typedef int (*modbus_entry_write_t)(void *ctx, uint16_t offset, uint16_t count,
-                                    const uint16_t *data);
+/* 每个条目解码后立即调用，ctx 为待提交的配置副本，field 指向其中的完整字段。
+ * 可校验或修改副本，返回 0 继续，返回 Modbus 异常码中止本次请求。
+ * 后续条目仍可能覆盖关联字段或写入失败，外部通知应在整批提交后执行。 */
+typedef int (*modbus_entry_on_write_t)(void *ctx, void *field);
 
 /* Entry：模块内部的参数条目。 */
 typedef struct
@@ -38,7 +38,7 @@ typedef struct
     modbus_reg_type_t type;
     modbus_reg_access_t access;
     bool full_write;
-    modbus_entry_write_t write;
+    modbus_entry_on_write_t on_write; /* 可选，NULL 表示仅执行通用写入 */
 } modbus_entry_t;
 
 /* 按区域内的寄存器偏移查找所属条目，未命中返回 NULL。 */
@@ -51,7 +51,7 @@ const modbus_entry_t *modbus_entry_find(const modbus_entry_t *entries, size_t en
 int modbus_entry_read(const modbus_entry_t *entries, size_t entry_count,
                       uint16_t offset, uint16_t count, uint16_t *data, const void *ctx);
 
-/* 按区域内偏移逐条检查写权限和 full_write，再调用各条目的写入回调。
+/* 检查写权限和 full_write，按类型写入副本后执行可选的 on_write。
  * 出错立即返回，ctx 中可能已有部分修改，调用方仅在成功时提交副本。 */
 int modbus_entry_write(const modbus_entry_t *entries, size_t entry_count,
                        uint16_t offset, uint16_t count, const uint16_t *data, void *ctx);
