@@ -47,7 +47,8 @@ const modbus_entry_t *modbus_entry_find(const modbus_entry_t *entries, size_t en
 
 /* ctx 指向映射表对应的结构体实例。offset 和 count 均以寄存器为单位。
  * U8/U16 每个元素占一个寄存器，U32 每个元素占两个寄存器，高字在前。
- * STRING 每个寄存器两个字符，高字节在前，遇到 NUL 后补零。 */
+ * STRING 每个寄存器两个字符，高字节在前，遇到 NUL 后补零。
+ * 只写条目按请求范围返回零，未映射地址仍返回非法地址异常。 */
 int modbus_entry_read(const modbus_entry_t *entries, size_t entry_count,
                       uint16_t offset, uint16_t count, uint16_t *data, const void *ctx);
 

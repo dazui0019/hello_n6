@@ -38,12 +38,11 @@ int modbus_entry_read(const modbus_entry_t *entries, size_t entry_count,
     {
         const uint16_t current = offset + done;
         const modbus_entry_t *entry = modbus_entry_find(entries, entry_count, current);
-        if (entry == NULL || !(entry->access & MODBUS_REG_RO))
+        if (entry == NULL)
         {
             return NMBS_EXCEPTION_ILLEGAL_DATA_ADDRESS;
         }
 
-        const uint8_t *field = (const uint8_t *)ctx + entry->data_offset;
         const size_t pos = current - entry->offset;
         size_t words = entry->count - pos;
         if (words > count - done)
@@ -51,6 +50,19 @@ int modbus_entry_read(const modbus_entry_t *entries, size_t entry_count,
             words = count - done;
         }
 
+        /* 只写字段按请求范围填零，不访问实际数据。 */
+        if (entry->access == MODBUS_REG_WO)
+        {
+            memset(data + done, 0, words * sizeof(*data));
+            done += words;
+            continue;
+        }
+        if (!(entry->access & MODBUS_REG_RO))
+        {
+            return NMBS_EXCEPTION_ILLEGAL_DATA_ADDRESS;
+        }
+
+        const uint8_t *field = (const uint8_t *)ctx + entry->data_offset;
         switch (entry->type)
         {
         case MODBUS_TYPE_U8:
