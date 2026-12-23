@@ -57,9 +57,9 @@ export class Session {
     } finally {
       const hex=(bytes:Uint8Array)=>Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join(' ').toUpperCase()
       const tx=trace?.request ?? trace?.modbusRequest
-      if (tx) this.frame('TX',secret?'FC16 · HTTP 认证密钥 · 内容已隐藏':hex(tx))
+      if (tx) this.frame('TX',secret?'FC16 · 只写参数 · 内容已隐藏':hex(tx))
       for (const rx of trace?.responses ?? trace?.modbusResponses ?? [])
-        this.frame('RX',secret?'密钥写入响应 · 内容已隐藏':hex(rx))
+        this.frame('RX',secret?'只写参数响应 · 内容已隐藏':hex(rx))
     }
   }
 

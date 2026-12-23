@@ -3,7 +3,8 @@ import schema from './regions.json'
 export type Value = number | string
 export interface Entry {
   key: string; name: string; offset: number; count: number
-  type: 'uint8' | 'uint16' | 'uint32' | 'string'
+  type: 'uint8' | 'uint16' | 'uint32' | 'string' | 'int16' | 'int64' | 'bytes'
+  maxLength?: number; masked?: boolean; rule?: 'currency' | 'admin_name' | 'admin_password'
   access: 'RW' | 'RO' | 'WO'
   widget: 'number' | 'select' | 'switch' | 'text' | 'password'
   min?: number; max?: number; options?: number[]; placeholder?: string; initial: Value
@@ -38,21 +39,38 @@ export interface Bridge {
 }
 
 export function encode(e:Entry, value:Value):number[] {
+  if (e.type === 'bytes') {
+    if (typeof value !== 'string' || value.length !== e.count*4 || /[^0-9a-f]/i.test(value))
+      throw new Error(e.name+' 二进制长度或格式错误')
+    return Array.from({length:e.count},(_,i)=>parseInt(value.slice(4*i,4*i+4),16))
+  }
+  if (e.type === 'int64') {
+    const n = BigInt(value)
+    if (BigInt.asIntN(64,n) !== n) throw new Error(e.name+' 超出 64 位范围')
+    return [48n,32n,16n,0n].map(shift=>Number((n>>shift)&65535n))
+  }
   if (e.type === 'string') {
-    if (typeof value !== 'string' || /[^\x01-\x7f]/.test(value) || value.length >= e.count*2)
-      throw new Error(e.name+' 仅接受 ASCII，最多 '+(e.count*2-1)+' 个字符')
+    const limit=e.maxLength ?? e.count*2-1
+    if (typeof value !== 'string' || /[^\x01-\x7f]/.test(value) || value.length > limit)
+      throw new Error(e.name+' 仅接受 ASCII，最多 '+limit+' 个字符')
+    if(e.rule==='currency' && value && !/^[A-Z]{3}$/.test(value))throw new Error('请输入三位大写货币代码')
+    if(e.rule==='admin_name' && !/^[ -~]{1,16}$/.test(value))throw new Error('管理员名称需为 1～16 个可打印字符')
+    if(e.rule==='admin_password' && !/^[ -~]{6,10}$/.test(value))throw new Error('管理员密码需为 6～10 个可打印字符')
     return Array.from({length:e.count},(_,i)=>
       ((value.charCodeAt(2*i)||0)<<8) | (value.charCodeAt(2*i+1)||0))
   }
-  const max = e.max ?? {uint8:255,uint16:65535,uint32:0xffffffff}[e.type]
+  const max = e.max ?? {uint8:255,uint16:65535,uint32:0xffffffff,int16:32767}[e.type]
   if (typeof value !== 'number' || !Number.isInteger(value) || value < (e.min ?? 0) || value > max ||
       (e.options && !e.options.includes(value)))
     throw new Error(e.name+' 取值范围为 '+(e.options?.join(' / ') ?? ((e.min ?? 0)+' – '+max)))
-  return e.type === 'uint32' ? [value>>>16,value & 0xffff] : [value]
+  return e.type === 'uint32' ? [value>>>16,value & 0xffff] : [value & 0xffff]
 }
 
 export function decode(e:Entry, words:number[]):Value {
   if (words.length !== e.count) throw new Error(e.name+' 响应长度错误')
+  if(e.type==='int16')return (words[0]<<16)>>16
+  if(e.type==='int64')return BigInt.asIntN(64,words.reduce((n,w)=>(n<<16n)|BigInt(w),0n)).toString()
+  if(e.type==='bytes')return words.map(w=>w.toString(16).padStart(4,'0')).join('').toUpperCase()
   if (e.type === 'string') {
     let text = ''
     for (const word of words) for (const byte of [word>>>8,word & 255]) {
@@ -69,7 +87,7 @@ export function decode(e:Entry, words:number[]):Value {
 export function groups(page:Region) {
   const result: {start:number; count:number; entries:Entry[]}[] = []
   for (const e of page.entries) {
-    if (e.access === 'WO') continue
+    if (e.access === 'WO' || e.masked) continue
     const address = page.start+e.offset
     const last = result.at(-1)
     if (last && last.start+last.count === address && last.count+e.count <= 125) {

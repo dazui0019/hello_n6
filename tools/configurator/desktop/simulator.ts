@@ -18,7 +18,7 @@ export class Simulator extends EventEmitter {
     super()
     for (const {address,entry} of fields) {
       // 只写地址始终映射为零，不保存密钥内容。
-      const initial = entry.access === 'WO' ? Array<number>(entry.count).fill(0) : encode(entry,entry.initial)
+      const initial = entry.access === 'WO' || entry.masked ? Array<number>(entry.count).fill(0) : encode(entry,entry.initial)
       initial.forEach((v,i)=>this.words.set(address+i,v))
     }
   }

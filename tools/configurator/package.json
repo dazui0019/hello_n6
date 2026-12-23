@@ -6,7 +6,8 @@
   "scripts": {
     "build": "node launch.cjs --build",
     "start": "node launch.cjs",
-    "test": "npm run build && node --test tests/protocol.test.cjs && node tests/smoke.cjs"
+    "test": "npm run build && node --test tests/protocol.test.cjs && node tests/smoke.cjs",
+    "test:firmware": "npm run build && node tests/firmware.cjs"
   },
   "dependencies": {
     "@element-plus/icons-vue": "^2.3.2",

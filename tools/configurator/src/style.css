@@ -44,7 +44,13 @@ article{background:white;border-radius:12px;border:1px solid #dfe5ef;overflow:hi
 .labels span:last-child,.action{text-align:right}
 .row{min-height:75px;border-top:1px solid #edf0f6;padding-block:11px}
 .row.changed{background:#f1f7ff;box-shadow:inset 3px 0 #4383ef}
-.field{font-weight:600}
+.field{font-weight:600;overflow-wrap:anywhere}
+aside{min-height:0}
+nav{overflow-y:auto;min-height:0;scrollbar-width:thin}
+aside>:not(nav){flex-shrink:0}
+.filter{margin-bottom:12px}
+article{overflow:clip}
+footer{position:sticky;bottom:0;background:white;z-index:3}
 .row small{display:block;color:#74859d;font:11.5px var(--mono);margin-top:6px;font-weight:400}
 .addr,.value{font:14px var(--mono);color:#405775}
 .value{color:#1e3351;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-weight:600}

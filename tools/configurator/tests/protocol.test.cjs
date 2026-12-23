@@ -7,7 +7,39 @@ const [addr,baud,mac] = system.entries
 const [url,key,vendor] = server.entries
 
 test('page reads skip the write-only range to save bandwidth',()=>{
-  assert.deepEqual(regions.flatMap(groups).map(g=>[g.start,g.count]),[[0,4],[256,64],[352,32]])
+  assert.deepEqual([system,server].flatMap(groups).map(g=>[g.start,g.count]),[[0,9],[256,64],[352,32]])
+})
+
+test('all regions fit, keys are unique and frames respect RTU limits',()=>{
+  const keys = new Set()
+  let end=0
+  for(const page of regions){
+    assert.ok(page.start>=end)
+    end=page.start+page.count
+    assert.ok(end<=65536)
+    let next=0
+    for (const e of page.entries){
+      assert.ok(!keys.has(e.key),e.key)
+      keys.add(e.key)
+      assert.ok(e.offset>=next && e.count>0,e.key)
+      next=e.offset+e.count
+      assert.ok(next<=page.count,e.key)
+      if(e.access!=='RO')assert.ok(e.count<=123,e.key)
+      if(e.access!=='WO')assert.equal(decode(e,encode(e,e.initial)),e.initial,e.key)
+    }
+    for(const g of groups(page))assert.ok(g.count<=125,page.id)
+  }
+})
+
+test('odd strings, signed temperature and exact 64-bit amounts',()=>{
+  const get=key=>regions.flatMap(p=>p.entries).find(e=>e.key===key)
+  const card=get('charging_offline_card_49')
+  assert.equal(encode(card,'A'.repeat(16)).length,9)
+  assert.throws(()=>encode(card,'A'.repeat(17)))
+  const offset=get('hmi_time_offset_min')
+  assert.equal(decode(offset,encode(offset,-480)),-480)
+  const amount=get('pos_amount_0')
+  assert.equal(decode(amount,[0x8000,0,0,1]),'-9223372036854775807')
 })
 
 test('FC03 masks only write-only registers and rejects unmapped addresses',async t=>{
@@ -78,7 +110,7 @@ test('RTU requests are serialized, verified and redacted',async t=>{
   assert.deepEqual(results[3],{})
   assert.deepEqual(results[4],{ocpp_url:'',vendor:'',model:''})
   const tx=log.filter(f=>f.dir==='TX').map(f=>f.text)
-  assert.equal(tx[0],'01 03 00 00 00 04 44 09')
+  assert.equal(tx[0],'01 03 00 00 00 09 85 CC')
   assert.match(tx[1],/^01 06 00 03 00 01 /)
   assert.match(tx[3],/^01 10 00 01 00 02 04 00 00 4B 00 /)
   assert.match(tx[5],/已隐藏/)
