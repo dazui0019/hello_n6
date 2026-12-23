@@ -3,6 +3,12 @@
 
 #include <string.h>
 
+static bool valid_i64_layout(const modbus_entry_t *entry)
+{
+    return entry->count % 4 == 0 &&
+           (entry->field_size == 0 || entry->field_size == 2U * entry->count);
+}
+
 const modbus_entry_t *modbus_entry_find(const modbus_entry_t *entries, size_t entry_count,
                                         uint16_t offset)
 {
@@ -51,7 +57,7 @@ int modbus_entry_read(const modbus_entry_t *entries, size_t entry_count,
         }
 
         /* 只写字段按请求范围填零，不访问实际数据。 */
-        if (entry->access == MODBUS_REG_WO)
+        if (entry->access == MODBUS_REG_WO || entry->access == MODBUS_REG_MASKED)
         {
             memset(data + done, 0, words * sizeof(*data));
             done += words;
@@ -71,6 +77,27 @@ int modbus_entry_read(const modbus_entry_t *entries, size_t entry_count,
                 data[done + i] = field[pos + i];
             }
             break;
+        case MODBUS_TYPE_ENUM:
+            if (entry->count != 1 || (entry->field_size != 1 && entry->field_size != 2 && entry->field_size != 4))
+            {
+                return NMBS_EXCEPTION_ILLEGAL_DATA_ADDRESS;
+            }
+            if (entry->field_size == 4)
+            {
+                uint32_t value;
+                memcpy(&value, field, sizeof(value));
+                data[done] = (uint16_t)value;
+            }
+            else if (entry->field_size == 2)
+            {
+                memcpy(data + done, field, sizeof(*data));
+            }
+            else
+            {
+                data[done] = field[0];
+            }
+            break;
+        case MODBUS_TYPE_I16:
         case MODBUS_TYPE_U16:
             memcpy(data + done, field + pos * sizeof(*data), words * sizeof(*data));
             break;
@@ -94,14 +121,36 @@ int modbus_entry_read(const modbus_entry_t *entries, size_t entry_count,
                 }
             }
             break;
+        case MODBUS_TYPE_I64:
+            if (!valid_i64_layout(entry))
+            {
+                return NMBS_EXCEPTION_ILLEGAL_DATA_ADDRESS;
+            }
+            for (size_t i = 0; i < words; ++i)
+            {
+                const size_t index = pos + i;
+                uint64_t value;
+                memcpy(&value, field + (index / 4) * sizeof(value), sizeof(value));
+                data[done + i] = (uint16_t)(value >> (16 * (3 - index % 4)));
+            }
+            break;
+        case MODBUS_TYPE_BYTES:
         case MODBUS_TYPE_STRING:
         {
             const unsigned char *str = field;
-            const size_t capacity = 2U * entry->count;
-            size_t len = 0;
-            while (len < capacity && str[len] != 0)
+            const size_t capacity = entry->field_size ? entry->field_size : 2U * entry->count;
+            if ((capacity + 1) / 2 != entry->count)
             {
-                ++len;
+                return NMBS_EXCEPTION_ILLEGAL_DATA_ADDRESS;
+            }
+            size_t len = capacity;
+            if (entry->type == MODBUS_TYPE_STRING)
+            {
+                const unsigned char *end = memchr(str, 0, capacity);
+                if (end != NULL)
+                {
+                    len = (size_t)(end - str);
+                }
             }
             for (size_t i = 0; i < words; ++i)
             {
@@ -135,6 +184,30 @@ static int write_field(const modbus_entry_t *entry, uint8_t *field, size_t pos,
             field[pos + i] = (uint8_t)data[i];
         }
         break;
+    case MODBUS_TYPE_ENUM:
+        if (entry->count != 1 || (entry->field_size != 1 && entry->field_size != 2 && entry->field_size != 4))
+        {
+            return NMBS_EXCEPTION_ILLEGAL_DATA_ADDRESS;
+        }
+        if (data[0] > UINT8_MAX)
+        {
+            return NMBS_EXCEPTION_ILLEGAL_DATA_VALUE;
+        }
+        if (entry->field_size == 4)
+        {
+            const uint32_t value = data[0];
+            memcpy(field, &value, sizeof(value));
+        }
+        else if (entry->field_size == 2)
+        {
+            memcpy(field, data, sizeof(*data));
+        }
+        else
+        {
+            field[0] = (uint8_t)data[0];
+        }
+        break;
+    case MODBUS_TYPE_I16:
     case MODBUS_TYPE_U16:
         memcpy(field + pos * sizeof(*data), data, words * sizeof(*data));
         break;
@@ -155,13 +228,43 @@ static int write_field(const modbus_entry_t *entry, uint8_t *field, size_t pos,
             memcpy(dest, &value, sizeof(value));
         }
         break;
-    case MODBUS_TYPE_STRING:
-    {
-        const size_t capacity = 2U * entry->count;
+    case MODBUS_TYPE_I64:
+        if (!valid_i64_layout(entry))
+        {
+            return NMBS_EXCEPTION_ILLEGAL_DATA_ADDRESS;
+        }
         for (size_t i = 0; i < words; ++i)
         {
-            field[2 * (pos + i)] = (uint8_t)(data[i] >> 8);
-            field[2 * (pos + i) + 1] = (uint8_t)data[i];
+            const size_t index = pos + i;
+            uint8_t *dest = field + (index / 4) * sizeof(uint64_t);
+            const unsigned shift = 16 * (3 - index % 4);
+            /* 按补码位模式替换当前寄存器，保留其余三个字。 */
+            uint64_t value;
+            memcpy(&value, dest, sizeof(value));
+            value = (value & ~((uint64_t)UINT16_MAX << shift)) | ((uint64_t)data[i] << shift);
+            memcpy(dest, &value, sizeof(value));
+        }
+        break;
+    case MODBUS_TYPE_BYTES:
+    case MODBUS_TYPE_STRING:
+    {
+        const size_t capacity = entry->field_size ? entry->field_size : 2U * entry->count;
+        if ((capacity + 1) / 2 != entry->count)
+        {
+            return NMBS_EXCEPTION_ILLEGAL_DATA_ADDRESS;
+        }
+        for (size_t i = 0; i < words; ++i)
+        {
+            const size_t index = 2 * (pos + i);
+            field[index] = (uint8_t)(data[i] >> 8);
+            if (index + 1 < capacity)
+            {
+                field[index + 1] = (uint8_t)data[i];
+            }
+        }
+        if (entry->type == MODBUS_TYPE_BYTES)
+        {
+            return NMBS_ERROR_NONE;
         }
         /* 校验整个字段，首个 NUL 之后统一补零。 */
         for (size_t i = 0; i < capacity; ++i)
