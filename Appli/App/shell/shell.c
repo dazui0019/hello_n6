@@ -8,11 +8,14 @@
 #include "shell/cmd/shell_cmd.h"
 #include "shell_log_buffer.h"
 #include "shell_work.h"
+#include "ch340.h"
+#include "modbus_server.h"
 #include <string.h>
 
 static const char shell_prompt[] = "shell:~$ ";
 static const lwshell_t *shell_instance;
 static bool terminal_mode = true;
+static bool ch340_switch_pending;
 
 static uint8_t shellReadBuffer[UART_RX_BUFFER_SIZE];    // shell 模块读取
 static osSemaphoreId_t shellRxSemaphore;
@@ -80,6 +83,47 @@ static int32_t shell_cmd_terminal(int32_t argc, char **argv)
     return 0;
 }
 
+static int32_t shell_cmd_ch340(int32_t argc, char **argv)
+{
+    if (argc != 2 || strcmp(argv[1], "modbus") != 0)
+    {
+        shell_port_write_str("Usage: ch340 modbus\r\n");
+        return -1;
+    }
+    if (!modbus_ch340_ready())
+    {
+        shell_port_write_str("CH340 Modbus not ready\r\n");
+        return -1;
+    }
+    ch340_switch_pending = true;
+    return 0;
+}
+
+/* 在 lwshell 完成回显后执行，TX 任务在 DMA 完成后才从队列移除数据。 */
+static bool shell_enter_modbus(void)
+{
+    ch340_switch_pending = false;
+    const uint32_t start = osKernelGetTickCount();
+    const uint32_t timeout = osKernelGetTickFreq() / 2U;
+    shell_port_write_str("Switching to Modbus RTU. Reset to return to Shell.\r\n");
+    /* 等待发送任务把tx_rb里面的数据发送完毕(清空缓冲区) */
+    while (lwrb_get_full(&tx_rb) != 0U)
+    {
+        if (osKernelGetTickCount() - start >= timeout)
+        {
+            shell_port_write_str("CH340 switch cancelled: TX timeout\r\n");
+            return false;
+        }
+        osDelay(1U);
+    }
+    if (!ch340_set_mode(CH340_MODE_MODBUS))
+    {
+        shell_port_write_str("CH340 switch failed\r\n");
+        return false;
+    }
+    return true;
+}
+
 static void shellRcvTask(void *argument)
 {
     (void)argument;
@@ -93,7 +137,7 @@ static void shellRcvTask(void *argument)
             continue;
         }
 
-        for (;;)
+        while (ch340_get_mode() == CH340_MODE_SHELL)
         {
             size_t count = lwrb_read(&rx_rb, shellReadBuffer, sizeof(shellReadBuffer));
 
@@ -115,9 +159,17 @@ static void shellRcvTask(void *argument)
                 if (shellReadBuffer[i] == '\n')
                 {
                     lwshell_input(&shellReadBuffer[start], i - start + 1U);
+                    if (ch340_switch_pending && shell_enter_modbus())
+                    {
+                        break;
+                    }
                     shell_print_input_line();
                     start = i + 1U;
                 }
+            }
+            if (ch340_get_mode() != CH340_MODE_SHELL)
+            {
+                break;
             }
             if (start < input_count)
             {
@@ -154,7 +206,7 @@ static void shellTxTask(void *argument)
         for(;;)
         {
             size_t count = lwrb_get_linear_block_read_length(&tx_rb);
-            if (count == 0U)
+            if (count == 0U || ch340_get_mode() != CH340_MODE_SHELL)
             {
                 break;
             }
@@ -182,7 +234,8 @@ static void shell_output(const char *str, lwshell_t *shell)
 
 bool shell_log_submit(const void *log, size_t size)
 {
-    if (shellRxSemaphore == NULL || !shell_log_buffer_write(log, size)) {
+    if (shellRxSemaphore == NULL || ch340_get_mode() != CH340_MODE_SHELL ||
+        !shell_log_buffer_write(log, size)) {
         return false;
     }
 
@@ -206,6 +259,7 @@ void shell_init()
 
     lwshell_register_cmd("led", cmd_led, "led [0|1] - toggle LED or set pin level");
     lwshell_register_cmd("terminal", shell_cmd_terminal, "terminal on|off");
+    lwshell_register_cmd("ch340", shell_cmd_ch340, "ch340 modbus");
     log_register_shell_commands();
 
     if (lwshell_set_output_fn(shell_output) != lwshellOK) {

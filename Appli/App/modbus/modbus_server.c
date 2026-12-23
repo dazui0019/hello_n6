@@ -6,6 +6,8 @@
 #include "log.h"
 #include "nanomodbus.h"
 #include "usart.h"
+#include "ch340.h"
+#include <stdatomic.h>
 
 #define MODBUS_SLAVE_ADDRESS  1U
 #define MODBUS_BYTE_TIMEOUT_MS 20
@@ -18,11 +20,24 @@ typedef struct
     lwrb_t rx_rb;
     uint8_t rx_buffer[RX_RB_SIZE];
     osSemaphoreId_t rx_sem;
-    UART_HandleTypeDef *huart;
 } modbus_server_t;
 
 static modbus_server_t modbus_server_485;
 static modbus_server_t modbus_server_ch340;
+static atomic_bool ch340_ready;
+
+bool modbus_ch340_ready(void)
+{
+    return atomic_load(&ch340_ready);
+}
+
+void modbus_ch340_receive(const uint8_t *data, uint16_t len)
+{
+    if (modbus_ch340_ready() && lwrb_write(&modbus_server_ch340.rx_rb, data, len) != 0U)
+    {
+        (void)osSemaphoreRelease(modbus_server_ch340.rx_sem);
+    }
+}
 
 static int32_t modbus_read(uint8_t *buffer, uint16_t count, int32_t timeout_ms, void *arg)
 {
@@ -64,9 +79,12 @@ static int32_t modbus_read(uint8_t *buffer, uint16_t count, int32_t timeout_ms, 
 static int32_t modbus_write(const uint8_t *buffer, uint16_t count, int32_t timeout_ms, void *arg)
 {
     modbus_server_t *server = arg;
+    if (server == &modbus_server_ch340)
+    {
+        return ch340_transmit(CH340_MODE_MODBUS, buffer, count) ? (int32_t)count : -1;
+    }
     const uint32_t timeout = timeout_ms < 0 ? HAL_MAX_DELAY : (uint32_t)timeout_ms;
-
-    return HAL_UART_Transmit(server->huart, buffer, count, timeout) == HAL_OK ? (int32_t)count : -1;
+    return HAL_UART_Transmit(&huart3, buffer, count, timeout) == HAL_OK ? (int32_t)count : -1;
 }
 
 /* 单次请求必须完整落在同一个 Region 内。 */
@@ -151,7 +169,6 @@ static void modbus_task(void *argument)
 
     if (nmbs_server_create(&server->modbus, MODBUS_SLAVE_ADDRESS, &platform, &callbacks) != NMBS_ERROR_NONE ||
         !lwrb_init(&server->rx_rb, server->rx_buffer, sizeof(server->rx_buffer)) ||
-        /* CH340 暂未接入接收端口，任务阻塞等待自己的接收信号量。 */
         (server == &modbus_server_485 && !dev_conf_port_init(&server->rx_rb, server->rx_sem)))
     {
         LOG_E("Modbus server initialization failed");
@@ -162,6 +179,10 @@ static void modbus_task(void *argument)
 
     nmbs_set_read_timeout(&server->modbus, -1);
     nmbs_set_byte_timeout(&server->modbus, MODBUS_BYTE_TIMEOUT_MS);
+    if (server == &modbus_server_ch340)
+    {
+        atomic_store(&ch340_ready, true);
+    }
 
     for (;;)
     {
@@ -182,9 +203,6 @@ void modbus_server_init(void)
         .stack_size = 4*256U,
         .priority = osPriorityNormal,
     };
-
-    modbus_server_485.huart = &huart3;
-    modbus_server_ch340.huart = &huart1;
 
     if (osThreadNew(modbus_task, &modbus_server_485, &task_attr_485) == NULL)
     {

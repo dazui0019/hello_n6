@@ -67,6 +67,7 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/../Libraries/CMSIS-View/EventRecorder/Source/EventRecorder.c
 )
 
+include(Devices/ch340/sources.cmake)
 include(App/logs/sources.cmake)
 include(App/shell/sources.cmake)
 include(App/modbus/sources.cmake)
