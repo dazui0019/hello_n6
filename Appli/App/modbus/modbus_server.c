@@ -1,6 +1,7 @@
 #include "modbus_server.h"
 
 #include "cmsis_os.h"
+#include "modbus_map.h"
 #include "modbus_port.h"
 #include "modbus_region.h"
 #include "log.h"
@@ -210,6 +211,8 @@ void modbus_server_init(void)
         .stack_size = 4*256U,
         .priority = osPriorityNormal,
     };
+
+    modbus_map_init();
 
     if (osThreadNew(modbus_task, &modbus_server_485, &task_attr_485) == NULL)
     {

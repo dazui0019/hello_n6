@@ -4,8 +4,6 @@
 #include "cmsis_os.h"
 #include "log.h"
 #include "shell.h"
-#include "conf_mb_server.h"
-#include "modbus_map.h"
 #include "modbus_server.h"
 #include "storage_eeprom.h"
 LOG_MODULE_REGISTER(app);
@@ -15,8 +13,6 @@ void AppMainTask(void *argument)
     (void)argument;
     log_init();
     shell_init();
-    conf_mb_init();
-    modbus_map_init();
     modbus_server_init();
     storage_eeprom_init();
 

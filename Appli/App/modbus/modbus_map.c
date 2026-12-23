@@ -1,6 +1,7 @@
 #include "modbus_map.h"
 #include "modbus_region.h"
 
+#include "conf_mb_server.h"
 #include "charge_config_system_mb.h"
 #include "charge_config_server_mb.h"
 #include "charge_config_network_mb.h"
@@ -29,5 +30,6 @@ static const modbus_region_t regions[] = {
 
 void modbus_map_init(void)
 {
+    conf_mb_init(); /* 配置表映射 */
     modbus_region_init(regions, sizeof(regions) / sizeof(regions[0]));
 }

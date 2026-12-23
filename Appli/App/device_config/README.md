@@ -31,7 +31,7 @@
 
 - 配置层由 `charge_config_tables.c` 和各模块的 `config/charge_config_<模块>.c/.h` 组成，负责 RAM 实例、默认值、互斥锁、快照和发布。只使用配置时，启动阶段调用 `charge_config_tables_init()` 并检查返回值，业务模块包含对应配置头文件即可，无需链接 Modbus。
 - Modbus 适配层由 `modbus/charge_config_*_mb.c/.h` 和 `modbus/charge_config_mb_common.c` 组成，负责 Entry 表、写入校验和副本提交。`conf_mb_init()` 初始化配置并将实例绑定到各适配器，重复初始化不会覆盖已有配置。
-- 各业务模块初始化完成后，调用 `modbus_map_init()` 注册全局地址表，再调用 `modbus_server_init()` 启动从站。
+- 应用层只需调用 `modbus_server_init()`。它会先通过 `modbus_map_init()` 绑定设备配置并注册全局地址表，再启动从站任务。
 - 实例指针仅供内部启动绑定，业务代码通过各模块的快照接口读取。当前配置只保存在 RAM 中，未迁移 EEPROM 存储、业务任务、用户认证或升级逻辑。
 
 POS 和 Boot 不接收 Modbus 写入。由业务层在互斥锁创建后调用 `charge_config_pos_publish()`、`charge_config_boot_publish()` 和 `charge_config_record_publish()` 复制快照，首次发布前读零。固件包信息与原始记录可独立更新。原始记录按 3 个字段存放，上位机拆成 48 个 128 字节块显示。实际存储和订单数据源尚未接入。

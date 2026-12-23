@@ -117,12 +117,12 @@ static void check_binary_writes(void)
 int main(void)
 {
     check_binary_writes();
-    assert(charge_config_tables_init());
     uint16_t out[125];
     assert(charge_config_charging_mb_read(0, 1, out) == 4);
-    conf_mb_init();
     assert(!modbus_region_find(0x3000));
     modbus_map_init();
+    region(0x3000, 0x0400);
+    read_range(0x3000, 1);
     fail_alloc = true;
     assert(charge_config_charging_mb_write(6, 1, (uint16_t[]){80}) == 4);
     assert(!locked && !active && allocated == sizeof(CONFIG_CHARGING_T));

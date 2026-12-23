@@ -26,12 +26,15 @@
 
 ## 初始化与扩展
 
-[app.c](../app.c) 中的初始化顺序如下。
+[app.c](../app.c) 只需调用一次 `modbus_server_init()`。两个从站任务共用的映射在创建任务前完成初始化。
 
-```c
-conf_mb_init();        // 将设备配置实例绑定到业务模块
-modbus_map_init();     // 注册全局 Region 表
-modbus_server_init();  // 启动两个从站任务
+```text
+modbus_server_init()
+├── modbus_map_init()
+│   ├── conf_mb_init()        绑定设备配置实例
+│   └── modbus_region_init()  注册全局 Region 表
+├── 创建 RS-485 任务
+└── 创建 CH340 任务
 ```
 
 - **新增地址段**时，在业务模块中实现读写回调，再将 Region 加入 `modbus_map.c`。各段须按起始地址升序排列，且互不重叠。
