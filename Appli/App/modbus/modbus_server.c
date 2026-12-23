@@ -83,7 +83,14 @@ static int32_t modbus_write(const uint8_t *buffer, uint16_t count, int32_t timeo
     {
         return ch340_transmit(CH340_MODE_MODBUS, buffer, count) ? (int32_t)count : -1;
     }
-    const uint32_t timeout = timeout_ms < 0 ? HAL_MAX_DELAY : (uint32_t)timeout_ms;
+    /* 动态调整串口超时时间, nanoMODBUS 传入字节超时，HAL 却限制整帧。8N1 每字节另计 10 位发送时间。 */
+    const uint32_t baud = huart3.Init.BaudRate;
+    if (baud == 0U)
+    {
+        return -1;
+    }
+    const uint32_t wire_ms = ((uint32_t)count * 10000U + baud - 1U) / baud;
+    const uint32_t timeout = timeout_ms < 0 ? HAL_MAX_DELAY : (uint32_t)timeout_ms + wire_ms;
     return HAL_UART_Transmit(&huart3, buffer, count, timeout) == HAL_OK ? (int32_t)count : -1;
 }
 
