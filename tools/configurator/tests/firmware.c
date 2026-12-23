@@ -1,5 +1,7 @@
 #include <assert.h>
 #include <stdio.h>
+#include <stdlib.h>
+#include "FreeRTOS.h"
 #include <string.h>
 #include "charge_config_tables.h"
 #include "charge_config_charging_mb.h"
@@ -12,6 +14,30 @@
 
 static const modbus_region_t *current;
 static unsigned checked;
+extern int locked;
+static bool fail_alloc;
+static void *active;
+static size_t allocated;
+
+void *pvPortMalloc(size_t size)
+{
+    assert(locked && !active && size > 0);
+    allocated = size;
+    if (fail_alloc)
+        return NULL;
+    active = malloc(size);
+    assert(active);
+    return active;
+}
+
+void vPortFree(void *ptr)
+{
+    assert(locked && ptr && ptr == active);
+    for (size_t i = 0; i < allocated; ++i)
+        assert(((uint8_t *)ptr)[i] == 0);
+    free(ptr);
+    active = NULL;
+}
 
 static void region(unsigned base, unsigned count)
 {
@@ -95,6 +121,11 @@ int main(void)
     uint16_t out[125];
     assert(charge_config_charging_mb_read(0, 1, out) == 4);
     conf_mb_init();
+    fail_alloc = true;
+    assert(charge_config_charging_mb_write(6, 1, (uint16_t[]){80}) == 4);
+    assert(!locked && !active && allocated == sizeof(CONFIG_CHARGING_T));
+    assert(!charge_config_charging_mb_read(6, 1, out) && out[0] == 100);
+    fail_alloc = false;
 #include "cases.inc"
 
     /* 重新绑定不能清空之前通过映射表写入的配置。 */
@@ -109,6 +140,7 @@ int main(void)
     memset(card, 'X', sizeof(card));
     assert(charge_config_charging_mb_write(0x10, 9, card) == 3);
     assert(charge_config_charging_mb_write(5, 2, (uint16_t[]){0,101}) == 3);
+    assert(!locked && !active);
     assert(charge_config_charging_get(&charging));
     assert(!strcmp(charging.offline.card[0],"A") && charging.boost_mode_enabled == 1);
     assert(charge_config_electrical_mb_write(26, 1, (uint16_t[]){4}) == 3);
@@ -124,6 +156,7 @@ int main(void)
     record.certificate[4095] = 0x55;
     assert(charge_config_record_publish(&record));
     assert(!charge_config_record_mb_read(0xBFF, 1, out) && out[0] == 0x55);
-    printf("PASS: %u fields, page reads, permissions, partial writes, rollback, snapshots\n", checked);
+    assert(!locked && !active);
+    printf("PASS: %u fields, page reads, permissions, allocation failure, cleanup, rollback, snapshots\n", checked);
     return 0;
 }

@@ -86,23 +86,5 @@ int charge_config_system_mb_read(uint16_t offset, uint16_t count, uint16_t *data
 
 int charge_config_system_mb_write(uint16_t offset, uint16_t count, const uint16_t *data)
 {
-    if (s_system == NULL)
-    {
-        return NMBS_EXCEPTION_SERVER_DEVICE_FAILURE;
-    }
-
-    if (!charge_config_lock())
-    {
-        return NMBS_EXCEPTION_SERVER_DEVICE_FAILURE;
-    }
-
-    /* 先修改副本。任一参数校验失败时，整批写入均不生效。 */
-    CONFIG_SYSTEM_T pending = *s_system;
-    const int result = modbus_entry_write(entries, ENTRY_COUNT, offset, count, data, &pending);
-    if (result == NMBS_ERROR_NONE)
-    {
-        *s_system = pending;
-    }
-    charge_config_unlock();
-    return result;
+    return config_table_write(entries, ENTRY_COUNT, s_system, sizeof(*s_system), offset, count, data);
 }

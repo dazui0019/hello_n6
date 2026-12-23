@@ -37,13 +37,18 @@ try {
 #include <assert.h>
 typedef void *osMutexId_t;
 enum {osOK=0, osWaitForever=1};
-static int locked;
+int locked;
 #define osMutexNew(x) (&locked)
 #define osMutexAcquire(m,t) (assert((m) && !locked),locked=1,osOK)
 #define osMutexRelease(m) (assert((m) && locked),locked=0)
 `)
   put('main.h','#include <assert.h>\n#define Error_Handler() assert(0)\n')
   put('log.h','#define LOG_MODULE_REGISTER(...)\n#define LOG_ASYNC_D(...)\n')
+  put('FreeRTOS.h',`
+#include <stddef.h>
+void *pvPortMalloc(size_t size);
+void vPortFree(void *ptr);
+`)
   put('cases.inc',checks.join('\n'))
   const dataDir=path.join(config,'config')
   const adapterDir=path.join(config,'modbus')
@@ -60,7 +65,7 @@ static int locked;
     '-o',program],{stdio:'inherit'})
   execFileSync(program,[],{stdio:'inherit',timeout:15000})
 } finally {
-  for(const f of ['cmsis_os.h','main.h','log.h','cases.inc','test.exe'])
+  for(const f of ['cmsis_os.h','FreeRTOS.h','main.h','log.h','cases.inc','test.exe'])
     fs.rmSync(path.join(temp,f),{force:true})
   fs.rmdirSync(temp)
 }

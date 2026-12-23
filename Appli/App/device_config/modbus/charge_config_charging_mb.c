@@ -127,9 +127,7 @@ void charge_config_charging_mb_init(CONFIG_CHARGING_T *config)
 
 int charge_config_charging_mb_write(uint16_t offset, uint16_t count, const uint16_t *data)
 {
-    static CONFIG_T pending;
-    return config_table_write(entries, ENTRY_COUNT, s_config, &pending, sizeof(pending),
-                              offset, count, data);
+    return config_table_write(entries, ENTRY_COUNT, s_config, sizeof(*s_config), offset, count, data);
 }
 
 int charge_config_charging_mb_read(uint16_t offset, uint16_t count, uint16_t *data)

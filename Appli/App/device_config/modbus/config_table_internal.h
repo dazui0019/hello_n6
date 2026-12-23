@@ -16,8 +16,8 @@
 
 int config_table_read(const modbus_entry_t *entries, size_t length, const void *config,
                       uint16_t offset, uint16_t count, uint16_t *data);
-int config_table_write(const modbus_entry_t *entries, size_t length, void *config,
-                       void *pending, size_t size, uint16_t offset, uint16_t count, const uint16_t *data);
+int config_table_write(const modbus_entry_t *entries, size_t length, void *config, size_t size,
+                       uint16_t offset, uint16_t count, const uint16_t *data);
 int check_flag(void *ctx, void *field);
 int check_minute(void *ctx, void *field);
 int check_currency(void *ctx, void *field);

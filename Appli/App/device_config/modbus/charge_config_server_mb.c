@@ -42,24 +42,5 @@ int charge_config_server_mb_read(uint16_t offset, uint16_t count, uint16_t *data
 
 int charge_config_server_mb_write(uint16_t offset, uint16_t count, const uint16_t *data)
 {
-    if (s_server == NULL)
-    {
-        return NMBS_EXCEPTION_SERVER_DEVICE_FAILURE;
-    }
-
-    if (!charge_config_lock())
-    {
-        return NMBS_EXCEPTION_SERVER_DEVICE_FAILURE;
-    }
-
-    /* 锁内复用静态副本，避免占用任务栈。 */
-    static CONFIG_SERVER_T pending;
-    pending = *s_server;
-    const int result = modbus_entry_write(entries, ENTRY_COUNT, offset, count, data, &pending);
-    if (result == NMBS_ERROR_NONE)
-    {
-        *s_server = pending;
-    }
-    charge_config_unlock();
-    return result;
+    return config_table_write(entries, ENTRY_COUNT, s_server, sizeof(*s_server), offset, count, data);
 }

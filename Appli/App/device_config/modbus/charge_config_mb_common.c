@@ -1,4 +1,5 @@
 #include "config_table_internal.h"
+#include "FreeRTOS.h"
 
 int config_table_read(const modbus_entry_t *entries, size_t length, const void *config,
                       uint16_t offset, uint16_t count, uint16_t *data)
@@ -12,19 +13,36 @@ int config_table_read(const modbus_entry_t *entries, size_t length, const void *
     return result;
 }
 
-int config_table_write(const modbus_entry_t *entries, size_t length, void *config,
-                       void *pending, size_t size, uint16_t offset, uint16_t count, const uint16_t *data)
+int config_table_write(const modbus_entry_t *entries, size_t length, void *config, size_t size,
+                       uint16_t offset, uint16_t count, const uint16_t *data)
 {
-    if (config == NULL || !charge_config_lock())
+    if (config == NULL || size == 0 || !charge_config_lock())
     {
         return NMBS_EXCEPTION_SERVER_DEVICE_FAILURE;
     }
+
+    /* 两个 Modbus 任务共用配置锁，锁内最多保留一份写入副本。 */
+    void *pending = pvPortMalloc(size);
+    if (pending == NULL)
+    {
+        charge_config_unlock();
+        return NMBS_EXCEPTION_SERVER_DEVICE_FAILURE;
+    }
+
     memcpy(pending, config, size);
     const int result = modbus_entry_write(entries, length, offset, count, data, pending);
     if (result == NMBS_ERROR_NONE)
     {
         memcpy(config, pending, size);
     }
+
+    /* 副本可能包含密码，当前 FreeRTOS 堆释放时不会自动清零。 */
+    volatile uint8_t *bytes = pending;
+    for (size_t i = 0; i < size; ++i)
+    {
+        bytes[i] = 0;
+    }
+    vPortFree(pending);
     charge_config_unlock();
     return result;
 }
