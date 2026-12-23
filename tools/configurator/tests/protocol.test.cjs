@@ -7,13 +7,13 @@ const [addr,baud,mac] = system.entries
 const [url,key,vendor] = server.entries
 
 test('page reads skip the write-only range to save bandwidth',()=>{
-  assert.deepEqual([system,server].flatMap(groups).map(g=>[g.start,g.count]),[[0,9],[256,64],[352,32]])
+  assert.deepEqual([system,server].flatMap(groups).map(g=>[g.start,g.count]),[[0x6000,9],[0x2000,64],[0x2060,32]])
 })
 
 test('all regions fit, keys are unique and frames respect RTU limits',()=>{
   const keys = new Set()
   let end=0
-  for(const page of regions){
+  for(const page of [...regions].sort((a,b)=>a.start-b.start)){
     assert.ok(page.start>=end)
     end=page.start+page.count
     assert.ok(end<=65536)
@@ -50,13 +50,13 @@ test('FC03 masks only write-only registers and rejects unmapped addresses',async
   client.setID(1)
   client.setTimeout(1000)
   t.after(()=>client.close(()=>{}))
-  await client.writeRegisters(0x100,encode(url,'a'.repeat(127)))
-  await client.writeRegisters(0x140,encode(key,'HiddenABC'))
-  await client.writeRegisters(0x160,encode(vendor,'AB'))
-  assert.deepEqual((await client.readHoldingRegisters(0x140,1)).data,[0])
-  assert.deepEqual((await client.readHoldingRegisters(0x13f,34)).data,
+  await client.writeRegisters(0x2000,encode(url,'a'.repeat(127)))
+  await client.writeRegisters(0x2040,encode(key,'HiddenABC'))
+  await client.writeRegisters(0x2060,encode(vendor,'AB'))
+  assert.deepEqual((await client.readHoldingRegisters(0x2040,1)).data,[0])
+  assert.deepEqual((await client.readHoldingRegisters(0x203f,34)).data,
     [0x6100,...Array(32).fill(0),0x4142])
-  await assert.rejects(client.readHoldingRegisters(0x17f,2),{modbusCode:2})
+  await assert.rejects(client.readHoldingRegisters(0x207f,2),{modbusCode:2})
 })
 
 test('numeric ranges and word order',()=>{
@@ -110,9 +110,9 @@ test('RTU requests are serialized, verified and redacted',async t=>{
   assert.deepEqual(results[3],{})
   assert.deepEqual(results[4],{ocpp_url:'',vendor:'',model:''})
   const tx=log.filter(f=>f.dir==='TX').map(f=>f.text)
-  assert.equal(tx[0],'01 03 00 00 00 09 85 CC')
-  assert.match(tx[1],/^01 06 00 03 00 01 /)
-  assert.match(tx[3],/^01 10 00 01 00 02 04 00 00 4B 00 /)
+  assert.equal(tx[0],'01 03 60 00 00 09 9B CC')
+  assert.match(tx[1],/^01 06 60 03 00 01 /)
+  assert.match(tx[3],/^01 10 60 01 00 02 04 00 00 4B 00 /)
   assert.match(tx[5],/已隐藏/)
   assert.doesNotMatch(JSON.stringify(log),/HiddenABC|48 69 64 64/i)
   assert.equal(tx.length,8)

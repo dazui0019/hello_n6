@@ -1,6 +1,6 @@
 [
   {
-    "id": "system", "name": "系统配置", "start": "0x0000", "count": 256, "note": "站号与波特率仅更新配置值，当前串口连接参数保持不变。",
+    "id": "system", "name": "系统配置", "start": "0x6000", "count": 256, "note": "站号与波特率仅更新配置值，当前串口连接参数保持不变。",
     "entries": [
       {"key": "modbus_slave_addr", "name": "从站地址", "offset": "0x00", "count": 1, "type": "uint8", "access": "RW", "widget": "number", "min": 1, "max": 247, "initial": 1},
       {"key": "modbus_baudrate", "name": "通信波特率", "offset": "0x01", "count": 2, "type": "uint32", "access": "RW", "widget": "select", "options": [9600,19200,38400,57600,115200,230400,460800,921600], "initial": 115200},
@@ -13,7 +13,7 @@
     ]
   },
   {
-    "id": "server", "name": "服务器配置", "start": "0x0100", "count": 256, "note": "字符串使用 ASCII 编码，整段写入。认证密钥只写，不参与读取、导入和导出。",
+    "id": "server", "name": "服务器配置", "start": "0x2000", "count": 256, "note": "字符串使用 ASCII 编码，整段写入。认证密钥只写，不参与读取、导入和导出。",
     "entries": [
       {"key": "ocpp_url", "name": "OCPP 地址", "offset": "0x00", "count": 64, "type": "string", "access": "RW", "widget": "text", "placeholder": "wss://", "initial": ""},
       {"key": "http_auth_key", "name": "HTTP 认证密钥", "offset": "0x40", "count": 32, "type": "string", "access": "WO", "widget": "password", "placeholder": "输入新密钥", "initial": ""},
@@ -22,7 +22,7 @@
     ]
   },
   {
-    "id": "network", "name": "网络配置", "start": "0x0200", "count": 256, "note": "APN 和 Wi-Fi 密码只写。IPv4 地址最长 15 个字符。",
+    "id": "network", "name": "网络配置", "start": "0x2800", "count": 256, "note": "APN 和 Wi-Fi 密码只写。IPv4 地址最长 15 个字符。",
     "entries": [
       {"key": "network_offline_mode_enabled", "name": "离线模式", "offset": "0x00", "count": 1, "type": "uint8", "access": "RW", "widget": "switch", "initial": 0, "min": 0, "max": 1},
       {"key": "network_ethernet_enabled", "name": "以太网", "offset": "0x01", "count": 1, "type": "uint8", "access": "RW", "widget": "switch", "initial": 0, "min": 0, "max": 1},
@@ -58,7 +58,7 @@
     ]
   },
   {
-    "id": "ocpp", "name": "OCPP 配置", "start": "0x0300", "count": 256, "note": "各参数独立完整写入，设置保存在 RAM 中。",
+    "id": "ocpp", "name": "OCPP 配置", "start": "0x2200", "count": 256, "note": "各参数独立完整写入，设置保存在 RAM 中。",
     "entries": [
       {"key": "ocpp_always_boot_notification", "name": "重连发送 BootNotification", "offset": "0x00", "count": 1, "type": "uint8", "access": "RW", "widget": "switch", "initial": 0, "min": 0, "max": 1},
       {"key": "ocpp_always_heartbeat", "name": "定时发送心跳", "offset": "0x01", "count": 1, "type": "uint8", "access": "RW", "widget": "switch", "initial": 0, "min": 0, "max": 1},
@@ -71,7 +71,7 @@
     ]
   },
   {
-    "id": "charging", "name": "充电配置", "start": "0x0400", "count": 1024, "note": "离线卡号与 VIN 各 50 条，可逐条修改。SOC 上限为 100 时不限制。",
+    "id": "charging", "name": "充电配置", "start": "0x3000", "count": 1024, "note": "离线卡号与 VIN 各 50 条，可逐条修改。SOC 上限为 100 时不限制。",
     "entries": [
       {"key": "charging_mac_auto_countdown_enabled", "name": "MAC 自动倒计时", "offset": "0x00", "count": 1, "type": "uint8", "access": "RW", "widget": "switch", "initial": 0, "min": 0, "max": 1},
       {"key": "charging_lcd_direct_stop_enabled", "name": "LCD 直接停止", "offset": "0x01", "count": 1, "type": "uint8", "access": "RW", "widget": "switch", "initial": 0, "min": 0, "max": 1},
@@ -183,7 +183,7 @@
     ]
   },
   {
-    "id": "electrical", "name": "电气配置", "start": "0x0800", "count": 256, "note": "电压、电流、温度为原始整数，单位见参数名。枪头类型 4（无枪）仅限 2 枪。",
+    "id": "electrical", "name": "电气配置", "start": "0xF000", "count": 256, "note": "电压、电流、温度为原始整数，单位见参数名。枪头类型 4（无枪）仅限 2 枪。",
     "entries": [
       {"key": "electrical_sn", "name": "充电桩序列号", "offset": "0x00", "count": 26, "type": "string", "access": "RW", "widget": "text", "initial": "", "maxLength": 50},
       {"key": "electrical_connector_type_0", "name": "1 枪类型", "offset": "0x1A", "count": 1, "type": "uint8", "access": "RW", "widget": "select", "initial": 1, "min": 0, "max": 255, "options": [0,1,2,3,5]},
@@ -224,7 +224,7 @@
     ]
   },
   {
-    "id": "billing", "name": "计费配置", "start": "0x0900", "count": 256, "note": "金额以最小货币单位表示。开始小时为 255 时该时段停用。",
+    "id": "billing", "name": "计费配置", "start": "0x4000", "count": 256, "note": "金额以最小货币单位表示。开始小时为 255 时该时段停用。",
     "entries": [
       {"key": "billing_currency_code", "name": "货币代码", "offset": "0x00", "count": 2, "type": "string", "access": "RW", "widget": "text", "initial": "", "maxLength": 3, "rule": "currency"},
       {"key": "billing_currency_precision", "name": "货币小数位", "offset": "0x02", "count": 1, "type": "uint8", "access": "RW", "widget": "select", "initial": 2, "min": 0, "max": 255, "options": [2,3]},
@@ -274,7 +274,7 @@
     ]
   },
   {
-    "id": "hmi", "name": "HMI 配置", "start": "0x0A00", "count": 512, "note": "账户密码只写。读写组第 1 项为管理员，密码为 6～10 个可打印 ASCII 字符。",
+    "id": "hmi", "name": "HMI 配置", "start": "0x5000", "count": 512, "note": "账户密码只写。读写组第 1 项为管理员，密码为 6～10 个可打印 ASCII 字符。",
     "entries": [
       {"key": "hmi_charge_mode_input_enabled", "name": "屏幕输入充电限制", "offset": "0x00", "count": 1, "type": "uint8", "access": "RW", "widget": "switch", "initial": 0, "min": 0, "max": 1},
       {"key": "hmi_bilingual_enabled", "name": "双语显示", "offset": "0x01", "count": 1, "type": "uint8", "access": "RW", "widget": "switch", "initial": 0, "min": 0, "max": 1},
@@ -350,7 +350,7 @@
     ]
   },
   {
-    "id": "pos", "name": "POS 离线订单", "start": "0x0C00", "count": 512, "note": "只读 RAM 快照。卡号和后台数据已屏蔽，读取时返回零。",
+    "id": "pos", "name": "POS 离线订单", "start": "0x7000", "count": 512, "note": "只读 RAM 快照。卡号和后台数据已屏蔽，读取时返回零。",
     "entries": [
       {"key": "pos_valid_0", "name": "1 枪 · 记录有效", "offset": "0x00", "count": 1, "type": "uint8", "access": "RO", "widget": "text", "initial": 0},
       {"key": "pos_stage_0", "name": "1 枪 · 订单阶段", "offset": "0x01", "count": 1, "type": "uint8", "access": "RO", "widget": "text", "initial": 0},
@@ -375,7 +375,7 @@
     ]
   },
   {
-    "id": "boot", "name": "固件包信息", "start": "0x0E00", "count": 256, "note": "只读 RAM 快照。有效标志为 0 时其余字段无效。",
+    "id": "boot", "name": "固件包信息", "start": "0x8000", "count": 256, "note": "只读 RAM 快照。有效标志为 0 时其余字段无效。",
     "entries": [
       {"key": "boot_valid", "name": "记录有效", "offset": "0x00", "count": 1, "type": "uint8", "access": "RO", "widget": "text", "initial": 0},
       {"key": "boot_hw_version", "name": "硬件版本", "offset": "0x01", "count": 26, "type": "string", "access": "RO", "widget": "text", "initial": "", "maxLength": 50},
@@ -388,7 +388,7 @@
     ]
   },
   {
-    "id": "record", "name": "固件包原始记录", "start": "0x1000", "count": 3072, "note": "只读密文快照，未接入实际存储时为零。每段 128 字节。",
+    "id": "record", "name": "固件包原始记录", "start": "0x9000", "count": 3072, "note": "只读密文快照，未接入实际存储时为零。每段 128 字节。",
     "entries": [
       {"key": "record_header_0", "name": "包头 +0x0000", "offset": "0x00", "count": 64, "type": "bytes", "access": "RO", "widget": "text", "initial": "0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"},
       {"key": "record_header_128", "name": "包头 +0x0080", "offset": "0x40", "count": 64, "type": "bytes", "access": "RO", "widget": "text", "initial": "0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"},
