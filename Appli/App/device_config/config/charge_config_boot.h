@@ -76,6 +76,12 @@ typedef struct
     uint16_t certificate_crc;                       /**< 证书密文 CRC16 MODBUS */
 } BOOT_PKG_INFO_T;
 
+typedef struct
+{
+    BOOT_PKG_INFO_T info;
+    boot_fw_record_t record;
+} CONFIG_BOOT_T;
+
 bool charge_config_boot_publish(const BOOT_PKG_INFO_T *snapshot);
 
 bool charge_config_record_publish(const boot_fw_record_t *snapshot);

@@ -10,7 +10,6 @@
 #include "charge_config_hmi_mb.h"
 #include "charge_config_pos_mb.h"
 #include "charge_config_boot_mb.h"
-#include "charge_config_record_mb.h"
 #include "modbus_region.h"
 #include "main.h"
 
@@ -24,8 +23,7 @@ static const modbus_region_t regions[] = {
     {0x5000, 0x0200, charge_config_hmi_mb_read, charge_config_hmi_mb_write},
     {0x6000, 0x0100, charge_config_system_mb_read, charge_config_system_mb_write},
     {0x7000, 0x0200, charge_config_pos_mb_read, NULL},
-    {0x8000, 0x0100, charge_config_boot_mb_read, NULL},
-    {0x9000, 0x0C00, charge_config_record_mb_read, NULL},
+    {0x8000, 0x1000, charge_config_boot_mb_read, NULL},
     {0xF000, 0x0100, charge_config_electrical_mb_read, charge_config_electrical_mb_write},
 };
 
@@ -47,7 +45,6 @@ void conf_mb_init(void)
     charge_config_hmi_mb_init(charge_config_hmi_instance());
     charge_config_pos_mb_init(charge_config_pos_instance());
     charge_config_boot_mb_init(charge_config_boot_instance());
-    charge_config_record_mb_init(charge_config_record_instance());
 
     modbus_region_init(regions, sizeof(regions) / sizeof(regions[0]));
 }

@@ -12,8 +12,7 @@
 | HMI | 5000–51FF | 5000–51C7，账号、时间和屏幕电价 | RW，密码 WO，电价标识和版本 RO |
 | 系统 | 6000–60FF | 6000–6003 原字段，6004 功率控制，6005 POS，6006 RFID，6007–6008 两枪 CAN 地址 | RW |
 | POS 离线订单 | 7000–71FF | 7000 和 7100 分别为两枪起点，各 185 字 | RO，卡号和后台数据返回零 |
-| 固件包信息 | 8000–80FF | 8000–8062，含版本、型号、长度、摘要及 CRC | RO |
-| 固件包原始记录 | 9000–9BFF | 9000 包头、9200 签名、9400 证书，原始密文字节 | RO |
+| 固件包 | 8000–8FFF | 8000–8062 基本信息，8100–82FF 包头，8300–84FF 签名，8500–8CFF 证书 | RO |
 | 电气 | F000–F0FF | F000–F03E | RW |
 
 详细偏移、长度、权限和控件见 [regions.json](../../../tools/configurator/shared/regions.json)。绝对地址等于模块 start 加条目 offset。固件侧按 `modbus/charge_config_*_mb.c` 中的成员偏移访问对应的 RAM 实例。queue 是存储请求队列，reserved 和 reserved0 是布局填充，均不作为参数发布。
@@ -34,6 +33,6 @@
 - Modbus 适配层由 `modbus/charge_config_*_mb.c/.h` 和 `modbus/charge_config_mb_common.c` 组成，负责 Entry 表、写入校验和副本提交。使用 Modbus 时，`conf_mb_init()` 确保配置已初始化，将实例绑定到各适配器后注册 Region。重复初始化不会覆盖已有配置。
 - 实例指针仅供内部启动绑定，业务代码通过各模块的快照接口读取。当前配置只保存在 RAM 中，未迁移 EEPROM 存储、业务任务、用户认证或升级逻辑。
 
-POS 和 Boot 不接收 Modbus 写入。由业务层在互斥锁创建后调用 `charge_config_pos_publish()`、`charge_config_boot_publish()` 和 `charge_config_record_publish()` 复制快照，首次发布前读零。原始记录按 3 个字段存放，上位机拆成 48 个 128 字节块显示。实际存储和订单数据源尚未接入。
+POS 和 Boot 不接收 Modbus 写入。由业务层在互斥锁创建后调用 `charge_config_pos_publish()`、`charge_config_boot_publish()` 和 `charge_config_record_publish()` 复制快照，首次发布前读零。固件包信息与原始记录可独立更新。原始记录按 3 个字段存放，上位机拆成 48 个 128 字节块显示。实际存储和订单数据源尚未接入。
 
 在 `tools/configurator` 下执行 `npm.cmd run test:firmware`，使用本机 GCC 检查上位机与固件表的对应关系。

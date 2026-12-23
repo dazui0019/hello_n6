@@ -11,7 +11,6 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     "${CMAKE_CURRENT_LIST_DIR}/config/charge_config_hmi.c"
     "${CMAKE_CURRENT_LIST_DIR}/config/charge_config_pos.c"
     "${CMAKE_CURRENT_LIST_DIR}/config/charge_config_boot.c"
-    "${CMAKE_CURRENT_LIST_DIR}/config/charge_config_record.c"
 )
 
 # Modbus 适配层
@@ -28,7 +27,6 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     "${CMAKE_CURRENT_LIST_DIR}/modbus/charge_config_hmi_mb.c"
     "${CMAKE_CURRENT_LIST_DIR}/modbus/charge_config_pos_mb.c"
     "${CMAKE_CURRENT_LIST_DIR}/modbus/charge_config_boot_mb.c"
-    "${CMAKE_CURRENT_LIST_DIR}/modbus/charge_config_record_mb.c"
 )
 
 target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE

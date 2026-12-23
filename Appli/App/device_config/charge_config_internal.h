@@ -17,5 +17,4 @@ CONFIG_ELECTRICAL_T *charge_config_electrical_instance(void);
 CONFIG_BILLING_T *charge_config_billing_instance(void);
 CONFIG_HMI_T *charge_config_hmi_instance(void);
 const CONFIG_POS_ORDER_T *charge_config_pos_instance(void);
-const BOOT_PKG_INFO_T *charge_config_boot_instance(void);
-const boot_fw_record_t *charge_config_record_instance(void);
+const CONFIG_BOOT_T *charge_config_boot_instance(void);

@@ -7,7 +7,6 @@
 #include "charge_config_charging_mb.h"
 #include "charge_config_electrical_mb.h"
 #include "charge_config_pos_mb.h"
-#include "charge_config_record_mb.h"
 #include "modbus_entry.h"
 #include "conf_mb_server.h"
 #include "modbus_region.h"
@@ -152,10 +151,26 @@ int main(void)
     assert(!charge_config_pos_mb_read(0x105, 4, out));
     assert(out[0] == 0xffff && out[3] == 0xfffe);
     assert(!charge_config_pos_mb_read(0x1af, 10, out) && !out[0] && !out[1]);
+    const modbus_region_t *boot = modbus_region_find(0x8000);
+    assert(boot && !boot->write && boot == modbus_region_find(0x8FFF));
+    assert(!modbus_region_find(0x9000));
+    BOOT_PKG_INFO_T info = { .valid = 1 };
+    assert(charge_config_boot_publish(&info));
     boot_fw_record_t record = {0};
+    record.header[0] = 0x11;
+    record.signature[0] = 0x22;
+    record.certificate[0] = 0x33;
     record.certificate[4095] = 0x55;
     assert(charge_config_record_publish(&record));
-    assert(!charge_config_record_mb_read(0xBFF, 1, out) && out[0] == 0x55);
+    assert(!boot->read(0, 1, out) && out[0] == 1);
+    info.valid = 0;
+    assert(charge_config_boot_publish(&info));
+    assert(boot->read(0x063, 1, out) == 2);
+    assert(!boot->read(0x100, 1, out) && out[0] == 0x1100);
+    assert(!boot->read(0x300, 1, out) && out[0] == 0x2200);
+    assert(!boot->read(0x500, 1, out) && out[0] == 0x3300);
+    assert(!boot->read(0xCFF, 1, out) && out[0] == 0x55);
+    assert(boot->read(0xD00, 1, out) == 2);
     assert(!locked && !active);
     printf("PASS: %u fields, page reads, permissions, allocation failure, cleanup, rollback, snapshots\n", checked);
     return 0;
