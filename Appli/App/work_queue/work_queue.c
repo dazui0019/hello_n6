@@ -1,26 +1,26 @@
-#include "shell_work.h"
+#include "work_queue.h"
 #include "FreeRTOS.h"
-#include "cmsis_os2.h"
+#include "cmsis_os.h"
 #include <stdint.h>
 #include <string.h>
 
-#define SHELL_WORK_QUEUE_DEPTH 8U
-#define SHELL_WORK_STACK_SIZE 1024U
+#define WORK_QUEUE_DEPTH 8U
+#define WORK_QUEUE_STACK_SIZE 1024U
 
 typedef struct {
-    shell_work_handler_t handler;
+    work_queue_handler_t handler;
     size_t size;
-    uint8_t data[SHELL_WORK_MAX_PAYLOAD];
-} ShellWorkItem;
+    uint8_t data[WORK_QUEUE_MAX_PAYLOAD];
+} work_item_t;
 
 static osMessageQueueId_t work_queue;
 static StaticQueue_t work_queue_control;
-static ShellWorkItem work_queue_storage[SHELL_WORK_QUEUE_DEPTH];
+static work_item_t work_queue_storage[WORK_QUEUE_DEPTH];
 static StaticTask_t work_task_control;
-_Alignas(8) static StackType_t work_task_stack[SHELL_WORK_STACK_SIZE / sizeof(StackType_t)];
+_Alignas(8) static StackType_t work_task_stack[WORK_QUEUE_STACK_SIZE / sizeof(StackType_t)];
 
 static const osMessageQueueAttr_t work_queue_attributes = {
-    .name = "shellWorkQueue",
+    .name = "workQueue",
     .cb_mem = &work_queue_control,
     .cb_size = sizeof(work_queue_control),
     .mq_mem = work_queue_storage,
@@ -28,7 +28,7 @@ static const osMessageQueueAttr_t work_queue_attributes = {
 };
 
 static const osThreadAttr_t work_task_attributes = {
-    .name = "shellWorkTask",
+    .name = "workQueueTask",
     .cb_mem = &work_task_control,
     .cb_size = sizeof(work_task_control),
     .stack_mem = work_task_stack,
@@ -36,10 +36,10 @@ static const osThreadAttr_t work_task_attributes = {
     .priority = osPriorityBelowNormal,
 };
 
-static void shell_work_task(void *argument)
+static void work_queue_task(void *argument)
 {
     osMessageQueueId_t queue = argument;
-    ShellWorkItem item;
+    work_item_t item;
 
     for (;;)
     {
@@ -50,22 +50,21 @@ static void shell_work_task(void *argument)
     }
 }
 
-bool shell_work_init(void)
+bool work_queue_init(void)
 {
     if (work_queue != NULL)
     {
         return true;
     }
 
-    osMessageQueueId_t queue = osMessageQueueNew(SHELL_WORK_QUEUE_DEPTH,
-                                                sizeof(ShellWorkItem),
-                                                &work_queue_attributes);
+    osMessageQueueId_t queue = osMessageQueueNew(WORK_QUEUE_DEPTH, sizeof(work_item_t),
+                                                 &work_queue_attributes);
     if (queue == NULL)
     {
         return false;
     }
 
-    if (osThreadNew(shell_work_task, queue, &work_task_attributes) == NULL)
+    if (osThreadNew(work_queue_task, queue, &work_task_attributes) == NULL)
     {
         (void)osMessageQueueDelete(queue);
         return false;
@@ -75,15 +74,15 @@ bool shell_work_init(void)
     return true;
 }
 
-bool shell_work_submit(shell_work_handler_t handler, const void *data, size_t size)
+bool work_queue_submit(work_queue_handler_t handler, const void *data, size_t size)
 {
-    if (work_queue == NULL || handler == NULL || size > SHELL_WORK_MAX_PAYLOAD ||
+    if (work_queue == NULL || handler == NULL || size > WORK_QUEUE_MAX_PAYLOAD ||
         (size != 0U && data == NULL))
     {
         return false;
     }
 
-    ShellWorkItem item = { .handler = handler, .size = size };
+    work_item_t item = { .handler = handler, .size = size };
     if (size != 0U)
     {
         memcpy(item.data, data, size);

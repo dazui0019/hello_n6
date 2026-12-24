@@ -1,7 +1,7 @@
 #include "main.h"
 #include "shell/cmd/cmd_led.h"
 #include "shell/port/shell_port.h"
-#include "shell/shell_work.h"
+#include "work_queue.h"
 #include <string.h>
 
 typedef enum {
@@ -37,8 +37,8 @@ int32_t cmd_led(int32_t argc, char **argv)
         return -1;
     }
 
-    if (!shell_work_submit(led_work_handler, &action, sizeof(action))) {
-        (void)shell_port_write_str("shell work queue busy or unavailable\r\n");
+    if (!work_queue_submit(led_work_handler, &action, sizeof(action))) {
+        (void)shell_port_write_str("work queue busy or unavailable\r\n");
         return -1;
     }
     return 0;

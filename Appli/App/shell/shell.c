@@ -7,7 +7,6 @@
 #include "cmsis_os.h"
 #include "shell/cmd/shell_cmd.h"
 #include "shell_log_buffer.h"
-#include "shell_work.h"
 #include "ch340.h"
 #include "modbus_server.h"
 #include <string.h>
@@ -294,6 +293,4 @@ void shell_init()
     {
         return;
     }
-
-    (void)shell_work_init();
 }

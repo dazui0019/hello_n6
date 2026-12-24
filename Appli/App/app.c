@@ -3,6 +3,7 @@
 #include "app_freertos.h"
 #include "cmsis_os.h"
 #include "log.h"
+#include "work_queue.h"
 #include "shell.h"
 #include "modbus_server.h"
 #include "storage_eeprom.h"
@@ -12,6 +13,10 @@ void AppMainTask(void *argument)
 {
     (void)argument;
     log_init();
+    if (!work_queue_init())
+    {
+        LOG_E("Work queue initialization failed");
+    }
     shell_init();
     modbus_server_init();
     storage_eeprom_init();

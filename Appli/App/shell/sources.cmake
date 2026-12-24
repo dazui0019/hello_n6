@@ -1,6 +1,5 @@
 target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     "${CMAKE_CURRENT_LIST_DIR}/shell.c"
-    "${CMAKE_CURRENT_LIST_DIR}/shell_work.c"
     "${CMAKE_CURRENT_LIST_DIR}/shell_log_buffer.c"
     "${CMAKE_CURRENT_LIST_DIR}/port/shell_port.c"
     "${CMAKE_CURRENT_LIST_DIR}/cmd/cmd_led.c"

@@ -69,6 +69,7 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
 
 include(Devices/ch340/sources.cmake)
 include(App/logs/sources.cmake)
+include(App/work_queue/sources.cmake)
 include(App/shell/sources.cmake)
 include(App/modbus/sources.cmake)
 include(App/storage/sources.cmake)
