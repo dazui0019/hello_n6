@@ -12,7 +12,10 @@ app.whenReady().then(async()=>{
   const emit=(channel:string,data?:unknown)=>{
     if(!win.isDestroyed())win.webContents.send(channel,data)
   }
-  const session=new Session(f=>emit('frame',f),()=>emit('lost'))
+  const session=new Session(f=>emit('frame',f),()=>emit('lost'),stats=>emit('stress',stats))
+  ipcMain.on('stop-stress',()=>session.stopStress())
+  win.webContents.on('did-start-loading',()=>session.stopStress())
+  win.webContents.on('render-process-gone',()=>session.stopStress())
   ipcMain.handle('ports',()=>ports())
   ipcMain.handle('command',(_,cmd)=>session.send(cmd))
   win.webContents.setWindowOpenHandler(()=>({action:'deny'}))

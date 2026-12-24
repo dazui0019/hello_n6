@@ -2,6 +2,7 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const { groups, regions, encode, decode, importSettings } = require('../out/shared/config')
 const { Session } = require('../out/desktop/session')
+const { Simulator } = require('../out/desktop/simulator')
 const [system,server] = regions
 const [addr,baud,mac] = system.entries
 const [url,key,vendor] = server.entries
@@ -108,6 +109,43 @@ test('CH340 requests acknowledge FC06 without changing the FC03 mode',async t=>{
   assert.deepEqual(log.filter(f=>f.dir==='TX').map(f=>f.text.slice(0,17)),[
     '01 06 10 00 00 01','01 03 10 00 00 01','01 06 10 00 00 00'
   ])
+})
+
+test('stress reads exactly the mapped FC03 groups and skips secrets',async t=>{
+  let stats
+  const session=new Session(()=>{},()=>assert.fail('unexpected disconnect'),s=>stats=s)
+  t.after(()=>session.close())
+  const write=t.mock.method(Simulator.prototype,'write')
+  await session.send({op:'connect',settings:{port:'sim',unit:1,baud:115200}})
+  const result=await session.send({op:'stress',options:{page:'all',rounds:1,intervalMs:0}})
+  assert.ok(result.ok,result.error)
+  const expected=regions.flatMap(groups).map(g=>[3,g.start,g.count])
+  assert.deepEqual(write.mock.calls.map(({arguments:[f]})=>[f[1],f.readUInt16BE(2),f.readUInt16BE(4)]),expected)
+  assert.deepEqual([stats.rounds,stats.success,stats.failed],[1,expected.length,0])
+  assert.ok(stats.totalMs>=stats.maxMs && stats.maxMs>0)
+})
+
+test('stress counts failures, continues, and can stop during a long interval',async t=>{
+  let stats
+  const logs=[]
+  const session=new Session(f=>logs.push(f),()=>assert.fail('unexpected disconnect'),s=>{
+    stats=s
+    if(s.success && !s.failed)session.stopStress()
+  })
+  t.after(()=>session.close())
+  await session.send({op:'connect',settings:{port:'sim',unit:1,baud:115200}})
+  const stress=options=>session.send({op:'stress',options:{page:'system',rounds:2,intervalMs:0,...options}})
+  assert.equal((await stress({page:'unknown'})).ok,false)
+  assert.equal((await stress({intervalMs:-1})).ok,false)
+  t.mock.method(session.client,'readHoldingRegisters',async()=>{throw new Error('timeout')},{times:1})
+  assert.ok((await stress({})).ok)
+  assert.deepEqual([stats.rounds,stats.success,stats.failed],[2,1,1])
+  assert.match(stats.lastError,/0x6000.*超时/)
+  assert.equal(logs.at(-1).text,stats.lastError)
+  assert.ok((await stress({rounds:0,intervalMs:60000})).ok)
+  assert.deepEqual([stats.rounds,stats.success,stats.failed],[1,1,0])
+  assert.ok(stats.elapsedMs<5000)
+  assert.ok((await session.send({op:'read',page:'system'})).ok)
 })
 
 test('RTU requests are serialized, verified and redacted',async t=>{

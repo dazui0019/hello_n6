@@ -29,13 +29,25 @@ export type Values = Record<string, Value>
 export const serialBaudRates = [9600, 19200, 38400, 57600, 115200, 230400, 460800, 921600]
 export type Settings = {port: string; baud: number; unit: number}
 export type Frame = {time: string; dir: 'TX' | 'RX' | 'ERR'; text: string}
+export type StressOptions = {page:string; rounds:number; intervalMs:number}
+export type StressStats = {
+  rounds:number; success:number; failed:number; elapsedMs:number
+  totalMs:number; maxMs:number; target:string; lastError:string
+}
+export function stressPlan(page:string){
+  return regions.filter(p=>page==='all'||p.id===page)
+    .flatMap(p=>groups(p).map(group=>({page:p,group})))
+}
 export type Command =
   | {op:'connect'; settings:Settings} | {op:'disconnect'}
+  | {op:'stress'; options:StressOptions}
   | {op:'read'; page:string} | {op:'write'; key:string; value:Value}
 export type Result = {ok: boolean; error?: string; values?: Values; connected:boolean}
 export interface Bridge {
   ports(): Promise<string[]>
   send(command:Command): Promise<Result>
+  stopStress():void
+  onStress(fn:(stats:StressStats)=>void):void
   onFrame(fn:(frame:Frame)=>void):void
   onLost(fn:()=>void):void
 }

@@ -1,8 +1,9 @@
 import ModbusRTU from 'modbus-serial'
 import { SerialPort } from 'serialport'
+import { setTimeout as delay } from 'node:timers/promises'
 import { Simulator } from './simulator'
-import { regions, fields, groups, encode, decode, serialBaudRates } from '../shared/config'
-import type { Command, Frame, Settings, Result, Values } from '../shared/config'
+import { regions, fields, groups, encode, decode, serialBaudRates, stressPlan } from '../shared/config'
+import type { Command, Frame, Settings, Result, Values, StressOptions, StressStats } from '../shared/config'
 
 export async function ports(){
   return (await SerialPort.list()).map(p=>p.path).sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}))
@@ -25,8 +26,13 @@ function explain(err:unknown){
 export class Session {
   private client?:ModbusRTU
   private queue = Promise.resolve()
-  constructor(private log:(f:Frame)=>void,private lost:()=>void){}
+  private stress?:AbortController
+  constructor(private log:(f:Frame)=>void,private lost:()=>void,private progress:(s:StressStats)=>void=()=>{}){}
+  stopStress(){
+    this.stress?.abort()
+  }
   send(cmd:Command):Promise<Result>{
+    if(cmd.op==='disconnect') this.stopStress()
     const job = this.queue.then(async()=>{
       try {
         const values = await this.run(cmd)
@@ -72,6 +78,7 @@ export class Session {
     const client=new ModbusRTU(demo?new Simulator():undefined)
     const drop=()=>{
       if (this.client!==client) return
+      this.stopStress()
       this.client=undefined
       if(client.isOpen) client.close(()=>{})
       this.lost()
@@ -87,9 +94,55 @@ export class Session {
   }
 
   async close(){
+    this.stopStress()
     const client=this.client
     this.client=undefined
     if(client?.isOpen) await new Promise<void>(resolve=>client.close(()=>resolve()))
+  }
+
+  private async stressRead(c:ModbusRTU,{page,rounds,intervalMs}:StressOptions){
+    const plan=stressPlan(page)
+    if(!plan.length || !Number.isSafeInteger(rounds) || rounds<0 ||
+       !Number.isInteger(intervalMs) || intervalMs<0 || intervalMs>60000)
+      throw new Error('请检查测试范围、轮数和请求间隔')
+    const stats:StressStats={rounds:0,success:0,failed:0,elapsedMs:0,totalMs:0,maxMs:0,target:'',lastError:''}
+    const {signal}=this.stress=new AbortController()
+    const start=performance.now()
+    const report=()=>this.progress({...stats,elapsedMs:performance.now()-start})
+    const timer=setInterval(report,200)
+    try{
+      let index=0
+      while(!signal.aborted && c.isOpen){
+        const {page:p,group:g}=plan[index]
+        stats.target=p.name+' · 0x'+g.start.toString(16).toUpperCase()+' · '+g.count+' 字'
+        const sent=performance.now()
+        try{
+          const {data}=await c.readHoldingRegisters(g.start,g.count)
+          const ms=performance.now()-sent
+          if(data.length!==g.count)throw new Error('响应长度错误')
+          stats.success++
+          stats.totalMs+=ms
+          stats.maxMs=Math.max(stats.maxMs,ms)
+        }catch(err){
+          stats.failed++
+          stats.lastError=stats.target+' · '+explain(err)
+          this.frame('ERR',stats.lastError)
+        }
+        if(++index===plan.length){
+          index=0
+          stats.rounds++
+          if(stats.rounds===rounds)break
+        }
+        if(intervalMs && !signal.aborted){
+          try{await delay(intervalMs,undefined,{signal})}
+          catch(err){if(!signal.aborted)throw err}
+        }
+      }
+    }finally{
+      clearInterval(timer)
+      this.stress=undefined
+      report()
+    }
   }
 
   private async run(cmd:Command):Promise<Values|undefined>{
@@ -97,6 +150,7 @@ export class Session {
     if (cmd.op==='disconnect') {await this.close();return}
     const c=this.client
     if(!c?.isOpen) throw new Error('请先连接设备')
+    if(cmd.op==='stress'){await this.stressRead(c,cmd.options);return}
     if(cmd.op==='read'){
       const page=regions.find(p=>p.id===cmd.page)
       if(!page) throw new Error('未知配置页')

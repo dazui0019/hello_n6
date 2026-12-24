@@ -2,8 +2,9 @@
 import { ref, reactive, computed, onMounted, nextTick } from 'vue'
 import { ElInput, ElInputNumber, ElSwitch, ElSelect, ElOption, ElButton, ElMessage, ElMessageBox } from 'element-plus'
 import { Cpu, Connection, Refresh, RefreshRight, Upload, Download, SwitchButton, Delete, InfoFilled, ArrowDown, ArrowUp, Monitor, Select } from '@element-plus/icons-vue'
-import { regions, encode, importSettings, serialBaudRates } from '../shared/config'
-import type { Frame, Entry, Bridge, Command, Value, Values } from '../shared/config'
+import { Odometer } from '@element-plus/icons-vue'
+import { regions, encode, importSettings, serialBaudRates, stressPlan } from '../shared/config'
+import type { Frame, Entry, Bridge, Command, Value, Values, StressStats } from '../shared/config'
 
 const api=(window as Window & typeof globalThis & {device:Bridge}).device
 const settings = reactive({port:'sim', baud:115200, unit:1})
@@ -18,6 +19,31 @@ const visibleEntries = computed(()=>{
 const ports = ref<string[]>([])
 const connected = ref(false)
 const busy = ref(false)
+const testing=ref(false)
+const options=reactive({page:'all',rounds:0,intervalMs:0})
+const perRound=computed(()=>stressPlan(options.page).length)
+const stats=ref<StressStats>()
+const running=ref(false)
+const stopping=ref(false)
+const outcome=ref('')
+const requests=computed(()=>stats.value?stats.value.success+stats.value.failed:0)
+async function startStress(){
+  stats.value=undefined
+  running.value=true
+  stopping.value=false
+  const scope=regions.find(p=>p.id===options.page)?.name ?? '全部页面'
+  outcome.value=settings.port+' · '+scope
+  try{
+    await send({op:'stress',options:{...options}})
+    outcome.value+=' · '+(!connected.value?'连接中断':stopping.value?'已停止':'已完成')
+  }finally{
+    running.value=false
+  }
+}
+function stopStress(){
+  stopping.value=true
+  api.stopStress()
+}
 const demo = computed(()=>settings.port==='sim')
 const current = reactive<Values>({})
 const draft = reactive<Values>({})
@@ -109,10 +135,11 @@ async function toggle(){
     reset()
     clearLog()
     await send({op:'connect',settings:{...settings}})
-    await read()
+    if(!testing.value)await read()
   }
 }
 async function navigate(index:number){
+  testing.value=false
   search.value=''
   workspace.value?.scrollTo(0,0)
   page.value=regions[index]
@@ -179,6 +206,7 @@ async function importPage(){
   ElMessage.success('已导入到设置值，请核对后写入')
 }
 onMounted(()=>{
+  api.onStress(s=>stats.value=s)
   api.onFrame(append)
   api.onLost(()=>{connected.value=false;reset();ElMessage.error('串口已断开，请重新连接')})
   guard(refresh)
@@ -193,10 +221,11 @@ onMounted(()=>{
     </div>
     <div class="navlabel">设备参数</div>
     <nav>
-    <button v-for="(p,i) in regions" :key="p.id" class="nav" :class="{active:p.id===page.id}" :disabled="busy" @click="guard(()=>navigate(i))">
+    <button v-for="(p,i) in regions" :key="p.id" class="nav" :class="{active:!testing&&p.id===page.id}" :disabled="busy" @click="guard(()=>navigate(i))">
       <component :is="p.id==='system'?Cpu:Connection"/>{{p.name}}<i v-if="p.entries.some(changed)" class="dirty-dot"></i>
     </button>
     </nav>
+    <button class="nav" :class="{active:testing}" :disabled="busy" @click="testing=true;workspace?.scrollTo(0,0)"><Odometer/>压力测试</button>
     <div class="device">
       <div class="device-label"><Monitor/> {{demo?'本地模拟器':settings.port}}</div>
       <div class="protocol">Modbus RTU <span>8N1</span></div>
@@ -224,6 +253,41 @@ onMounted(()=>{
       </ElButton>
     </header>
     <section class="workspace" ref="workspace">
+      <template v-if="testing">
+        <div class="heading"><h1>压力测试</h1><span class="range">FC03 · 只读</span></div>
+        <div class="note"><InfoFilled/>每轮 {{perRound}} 个请求，按顺序读取。轮数填 0 持续运行，间隔填 0 收到响应后立即继续。</div>
+        <article>
+          <div class="stress-options">
+            <label>测试范围
+              <ElSelect v-model="options.page" :disabled="busy">
+                <ElOption label="全部页面" value="all"/>
+                <ElOption v-for="p in regions" :key="p.id" :label="p.name" :value="p.id"/>
+              </ElSelect>
+            </label>
+            <label>测试轮数<ElInputNumber v-model="options.rounds" :min="0" :step-strictly="true" controls-position="right" :disabled="busy"/></label>
+            <label>请求间隔 (ms)<ElInputNumber v-model="options.intervalMs" :min="0" :max="60000" :step-strictly="true" controls-position="right" :disabled="busy"/></label>
+            <ElButton v-if="running" type="danger" :disabled="stopping" @click="stopStress">{{stopping?'正在停止':'停止测试'}}</ElButton>
+            <ElButton v-else type="primary" :disabled="!connected||busy||!perRound||options.rounds==null||options.intervalMs==null" @click="guard(startStress)">开始测试</ElButton>
+          </div>
+          <div class="metrics">
+            <div>已完成轮数<b>{{stats?.rounds??0}}</b></div>
+            <div>成功请求<b class="ok">{{stats?.success??0}}</b></div>
+            <div>失败请求<b :class="{bad:stats?.failed}">{{stats?.failed??0}}</b></div>
+            <div>成功率<b>{{stats&&requests?(100*stats.success/requests).toFixed(2)+'%':'—'}}</b></div>
+            <div>总耗时 (s)<b>{{stats?(stats.elapsedMs/1000).toFixed(1):'—'}}</b></div>
+            <div>平均请求数 / 秒<b>{{stats?.elapsedMs?(1000*requests/stats.elapsedMs).toFixed(1):'—'}}</b></div>
+            <div>平均响应 (ms)<b>{{stats?.success?(stats.totalMs/stats.success).toFixed(2):'—'}}</b></div>
+            <div>最大响应 (ms)<b>{{stats?.success?stats.maxMs.toFixed(2):'—'}}</b></div>
+          </div>
+          <footer class="summary">
+            {{running?outcome+' · 测试中':stats?outcome:connected?'准备就绪':'请先连接设备'}}
+            <span class="space"></span>{{stats?.target}}
+          </footer>
+        </article>
+        <div v-if="stats?.lastError" class="invalid">最近失败 · {{stats.lastError}}</div>
+        <div class="footnote">响应时间仅统计成功请求。压测期间通信日志仅记录错误。</div>
+      </template>
+      <template v-else>
       <div class="heading">
         <h1>{{page.name}}</h1><span class="range">{{hex(page.start)}} – {{hex(page.start+page.count-1)}}</span>
         <span class="space"></span>
@@ -265,6 +329,7 @@ onMounted(()=>{
         </footer>
       </article>
       <div class="footnote">{{demo?'模拟设备 · 断开后还原默认值':'当前固件只更新 RAM · 重启后恢复默认值'}}</div>
+      </template>
     </section>
     <section class="console" :class="{collapsed}">
       <div class="toolbar"><strong>通信日志</strong><b>TX {{counts.TX}}</b><b>RX {{counts.RX}}</b><b v-if="counts.ERR" class="err">ERR {{counts.ERR}}</b>

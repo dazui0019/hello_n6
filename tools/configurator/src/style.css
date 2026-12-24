@@ -65,6 +65,13 @@ footer{position:sticky;bottom:0;background:white;z-index:3}
 footer{height:66px;border-top:1px solid #e8edf4;padding:0 22px}
 .summary{font-size:13px;color:#557092}
 .footnote{margin:12px 0 4px;text-align:right;color:#6b7d96;font-size:12px}
+.stress-options,.metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:22px 16px;padding:20px 22px;color:#627591;font-size:13px}
+.stress-options{grid-template-columns:1.5fr 1fr 1fr auto;align-items:end;background:#f9fbfe;border-bottom:1px solid #edf0f6}
+.stress-options label{display:grid;gap:8px;min-width:0}
+.stress-options .el-input-number{width:100%}
+.metrics b{display:block;margin-top:6px;font:600 22px var(--mono);color:#1e3351}
+.metrics .ok{color:#108566}
+.metrics .bad{color:#be3737}
 .console{height:clamp(150px,24vh,320px);background:#16243a;color:#dae5f7;overflow:hidden}
 .console.collapsed{height:46px}
 .toolbar{height:46px;gap:20px;font-size:13px;background:#1d2e49;padding:0 27px}
