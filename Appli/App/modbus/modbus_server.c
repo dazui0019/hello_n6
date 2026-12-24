@@ -92,20 +92,17 @@ static int32_t modbus_read(uint8_t *buffer, uint16_t count, int32_t timeout_ms, 
 
 static int32_t modbus_write(const uint8_t *buffer, uint16_t count, int32_t timeout_ms, void *arg)
 {
+    (void)timeout_ms; /* 两个串口均在发送接口内计算整帧超时。 */
     modbus_server_t *server = arg;
     if (server == &modbus_server_ch340)
     {
         return ch340_transmit(CH340_MODE_MODBUS, buffer, count) ? (int32_t)count : -1;
     }
-    /* 动态调整串口超时时间, nanoMODBUS 传入字节超时，HAL 却限制整帧。8N1 每字节另计 10 位发送时间。 */
-    const uint32_t baud = huart3.Init.BaudRate;
-    if (baud == 0U)
+    else if (server == &modbus_server_485)
     {
-        return -1;
+        return modbus_port_transmit(buffer, count) ? (int32_t)count : -1;
     }
-    const uint32_t wire_ms = ((uint32_t)count * 10000U + baud - 1U) / baud;
-    const uint32_t timeout = timeout_ms < 0 ? HAL_MAX_DELAY : (uint32_t)timeout_ms + wire_ms;
-    return HAL_UART_Transmit(&huart3, buffer, count, timeout) == HAL_OK ? (int32_t)count : -1;
+    return -1;
 }
 
 /* 单次请求必须完整落在同一个 Region 内。 */

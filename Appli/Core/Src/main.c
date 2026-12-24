@@ -47,6 +47,7 @@
 extern DMA_HandleTypeDef handle_GPDMA1_Channel0 ;
 extern DMA_HandleTypeDef handle_GPDMA1_Channel1 ;
 extern DMA_HandleTypeDef handle_GPDMA1_Channel2 ;
+extern DMA_HandleTypeDef handle_GPDMA1_Channel3 ;
 
 /* Private variables ---------------------------------------------------------*/
 
@@ -179,6 +180,11 @@ int main(void)
   }
   /* set GPDMA1 channel 2 used by USART1 */
   if (HAL_DMA_ConfigChannelAttributes(&handle_GPDMA1_Channel2,DMA_CHANNEL_SEC|DMA_CHANNEL_PRIV|DMA_CHANNEL_SRC_SEC|DMA_CHANNEL_DEST_SEC)!= HAL_OK )
+  {
+    Error_Handler();
+  }
+  /* set GPDMA1 channel 3 used by USART3 */
+  if (HAL_DMA_ConfigChannelAttributes(&handle_GPDMA1_Channel3,DMA_CHANNEL_SEC|DMA_CHANNEL_PRIV|DMA_CHANNEL_SRC_SEC|DMA_CHANNEL_DEST_SEC)!= HAL_OK )
   {
     Error_Handler();
   }
