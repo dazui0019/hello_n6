@@ -16,7 +16,8 @@
 static const char shell_prompt[] = "shell:~$ ";
 static const lwshell_t *shell_instance;
 static bool terminal_mode = true;
-static atomic_bool switch_pending;
+static atomic_bool switch_pending;  /* 触发模式切换后, 禁止新的TX数据写入(旧数据照常发送) */
+static uint32_t switch_start;
 
 static uint8_t shellReadBuffer[UART_RX_BUFFER_SIZE];    // shell 模块读取
 static osSemaphoreId_t shellRxSemaphore;
@@ -89,8 +90,6 @@ static int32_t shell_cmd_terminal(int32_t argc, char **argv)
     return 0;
 }
 
-static bool shell_enter_modbus(void);
-
 static int32_t shell_cmd_ch340(int32_t argc, char **argv)
 {
     if (argc != 2 || strcmp(argv[1], "modbus") != 0)
@@ -103,31 +102,28 @@ static int32_t shell_cmd_ch340(int32_t argc, char **argv)
         shell_port_write_str("CH340 Modbus not ready\r\n");
         return -1;
     }
-    return shell_enter_modbus() ? 0 : -1;
+    /* 置位后 shell_active() 会禁止新输出，先把最后一条提示入队。 */
+    shell_port_write_str("Switching to Modbus RTU.\r\n");
+    switch_start = osKernelGetTickCount();
+    atomic_store(&switch_pending, true);
+    (void)osSemaphoreRelease(shellTxSemaphore);
+    return 0;
 }
 
-/* TX 任务在 DMA 完成后才从队列移除数据。 */
-static bool shell_enter_modbus(void)
+/* 仅由 TX 任务调用。DMA 完成后才从队列移除数据。 */
+static void shell_enter_modbus(size_t remaining)
 {
-    const uint32_t start = osKernelGetTickCount();
-    const uint32_t timeout = osKernelGetTickFreq() / 2U;
-    shell_port_write_str("Switching to Modbus RTU.\r\n");
-    /* 等待发送任务把tx_rb里面的数据发送完毕(清空缓冲区) */
-    while (lwrb_get_full(&tx_rb) != 0U)
+    bool timeout = osKernelGetTickCount() - switch_start >= osKernelGetTickFreq() / 2U;
+    if (!timeout && remaining != 0U)
     {
-        if (osKernelGetTickCount() - start >= timeout)
-        {
-            shell_port_write_str("CH340 switch cancelled: TX timeout\r\n");
-            return false;
-        }
-        osDelay(1U);
+        return;
     }
-    if (!device_control_set_ch340_mode(CH340_MODE_MODBUS))
+    bool switched = !timeout && device_control_set_ch340_mode(CH340_MODE_MODBUS);
+    atomic_store(&switch_pending, false);
+    if (!switched)
     {
-        shell_port_write_str("CH340 switch failed\r\n");
-        return false;
+        (void)osSemaphoreRelease(shellRxSemaphore);
     }
-    return true;
 }
 
 static void shellRcvTask(void *argument)
@@ -212,7 +208,13 @@ static void shellTxTask(void *argument)
         }
         for(;;)
         {
+            /* 先读请求再取队列长度，避免用提示入队前的空队列判断。 */
+            bool pending = atomic_load(&switch_pending);
             size_t count = lwrb_get_linear_block_read_length(&tx_rb);
+            if (pending)
+            {
+                shell_enter_modbus(count);
+            }
             /* 切换等待期间仍需发完已入队的数据。 */
             if (count == 0U || ch340_get_mode() != CH340_MODE_SHELL)
             {
