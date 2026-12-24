@@ -12,7 +12,7 @@
 | [port/modbus_port.c](port/modbus_port.c) | 通过 USART3 DMA 接收 RS-485 数据，写入环形缓冲区并通知任务。 |
 | [modbus_map.c](modbus_map.c) | 定义全局 `regions[]` 表，为各模块分配起始地址、寄存器数量和读写回调。 |
 | [modbus_region.c](modbus_region.c) | 保存已注册的 Region 表，按绝对地址二分查找所属地址段。 |
-| [modbus_entry.c](modbus_entry.c) | 根据业务模块提供的 `entries[]` 表查找字段，检查访问权限并转换数据类型。 |
+| [modbus_entry.c](modbus_entry.c) | 按相对偏移在业务模块的 `entries[]` 表中二分查找字段，检查访问权限并转换数据类型。 |
 
 ## 请求如何找到业务字段
 
@@ -38,6 +38,6 @@ modbus_server_init()
 ```
 
 - **新增地址段**时，在业务模块中实现读写回调，再将 Region 加入 `modbus_map.c`。各段须按起始地址升序排列，且互不重叠。
-- **在已有地址段内新增字段**时，在对应业务模块的 Entry 表中定义相对偏移、长度、类型和权限。偏移和长度均以 16 位寄存器为单位。
+- **在已有地址段内新增字段**时，按 `offset` 升序插入对应业务模块的 Entry 表。各条目可以不连续，但区间不能重叠。偏移和长度均以 16 位寄存器为单位。
 
 设备配置的地址分配和字段约定见 [设备配置 README](../device_config/README.md)。

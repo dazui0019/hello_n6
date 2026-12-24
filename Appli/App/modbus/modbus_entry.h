@@ -53,7 +53,8 @@ typedef struct
     uint16_t field_size; /* 字段实际字节数。为 0 时 STRING 和 BYTES 按 count * 2 计算 */
 } modbus_entry_t;
 
-/* 按区域内的寄存器偏移查找所属条目，未命中返回 NULL。 */
+/* Entry 表须按 offset 升序排列，区间互不重叠，允许留空。
+ * 按区域内的寄存器偏移二分查找所属条目，未命中返回 NULL。 */
 const modbus_entry_t *modbus_entry_find(const modbus_entry_t *entries, size_t entry_count,
                                         uint16_t offset);
 

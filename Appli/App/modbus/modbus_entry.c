@@ -17,10 +17,23 @@ const modbus_entry_t *modbus_entry_find(const modbus_entry_t *entries, size_t en
         return NULL;
     }
 
-    for (size_t i = 0; i < entry_count; ++i)
+    size_t low = 0;
+    size_t high = entry_count;
+
+    while (low < high)
     {
-        const modbus_entry_t *entry = &entries[i];
-        if (offset >= entry->offset && offset - entry->offset < entry->count)
+        const size_t mid = low + (high - low) / 2;
+        const modbus_entry_t *entry = &entries[mid];
+
+        if (offset < entry->offset)
+        {
+            high = mid;
+        }
+        else if (offset - entry->offset >= entry->count)
+        {
+            low = mid + 1;
+        }
+        else
         {
             return entry;
         }
