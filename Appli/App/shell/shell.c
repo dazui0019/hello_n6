@@ -10,11 +10,13 @@
 #include "ch340.h"
 #include "device_control.h"
 #include "modbus_server.h"
+#include <stdatomic.h>
 #include <string.h>
 
 static const char shell_prompt[] = "shell:~$ ";
 static const lwshell_t *shell_instance;
 static bool terminal_mode = true;
+static atomic_bool switch_pending;
 
 static uint8_t shellReadBuffer[UART_RX_BUFFER_SIZE];    // shell 模块读取
 static osSemaphoreId_t shellRxSemaphore;
@@ -36,6 +38,11 @@ const static osThreadAttr_t shellTxTask_attributes = {
   .stack_size = 128 * 4,
   .priority = (osPriority_t) osPriorityNormal,
 };
+
+bool shell_active(void)
+{
+    return !atomic_load(&switch_pending) && ch340_get_mode() == CH340_MODE_SHELL;
+}
 
 static void shell_print_input_line(void)
 {
