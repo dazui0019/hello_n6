@@ -49,7 +49,7 @@ int device_control_mb_write(modbus_server_t *server, uint16_t offset, uint16_t c
         {
             return NMBS_EXCEPTION_ILLEGAL_DATA_VALUE;
         }
-        return device_control_request_ch340_mode(data[0] ? CH340_MODE_MODBUS : CH340_MODE_SHELL)
+        return device_control_set_ch340_mode(data[0] ? CH340_MODE_MODBUS : CH340_MODE_SHELL)
             ? NMBS_ERROR_NONE : NMBS_EXCEPTION_SERVER_DEVICE_FAILURE;
     default:
         return NMBS_EXCEPTION_ILLEGAL_DATA_ADDRESS;

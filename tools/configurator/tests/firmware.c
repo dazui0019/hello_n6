@@ -49,7 +49,7 @@ static void region(unsigned base, unsigned count)
 static void read_range(unsigned addr, unsigned count)
 {
     uint16_t out[125];
-    assert(count <= 125 && !current->read(addr - current->start, count, out));
+    assert(count <= 125 && !current->read(NULL, addr - current->start, count, out));
 }
 
 static void check(unsigned addr, unsigned count, const uint16_t *initial,
@@ -59,22 +59,22 @@ static void check(unsigned addr, unsigned count, const uint16_t *initial,
     unsigned offset = addr - current->start;
     assert(count <= 130);
     memset(out, 0xFF, sizeof(out));
-    assert(!current->read(offset, count, out));
+    assert(!current->read(NULL, offset, count, out));
     for (unsigned i = 0; i < count; ++i)
         assert(out[i] == (secret ? 0 : initial[i]));
     ++checked;
     if (!sample)
     {
         if (current->write)
-            assert(current->write(offset, count, initial) == 2);
+            assert(current->write(NULL, offset, count, initial) == 2);
         return;
     }
     assert(count <= 123 && current->write);
     if (count > 1)
-        assert(current->write(offset + 1, count - 1, sample) == 3);
-    assert(!current->write(offset, count, sample));
+        assert(current->write(NULL, offset + 1, count - 1, sample) == 3);
+    assert(!current->write(NULL, offset, count, sample));
     memset(out, 0xFF, sizeof(out));
-    assert(!current->read(offset, count, out));
+    assert(!current->read(NULL, offset, count, out));
     for (unsigned i = 0; i < count; ++i)
         assert(out[i] == (secret ? 0 : sample[i]));
 }
@@ -119,16 +119,16 @@ int main(void)
 {
     check_binary_writes();
     uint16_t out[125];
-    assert(charge_config_charging_mb_read(0, 1, out) == 4);
+    assert(charge_config_charging_mb_read(NULL, 0, 1, out) == 4);
     assert(!modbus_region_find(0x3000));
     modbus_map_init();
     check_device_control();
     region(0x3000, 0x0400);
     read_range(0x3000, 1);
     fail_alloc = true;
-    assert(charge_config_charging_mb_write(6, 1, (uint16_t[]){80}) == 4);
+    assert(charge_config_charging_mb_write(NULL, 6, 1, (uint16_t[]){80}) == 4);
     assert(!locked && !active && allocated == sizeof(CONFIG_CHARGING_T));
-    assert(!charge_config_charging_mb_read(6, 1, out) && out[0] == 100);
+    assert(!charge_config_charging_mb_read(NULL, 6, 1, out) && out[0] == 100);
     fail_alloc = false;
 #include "cases.inc"
 
@@ -138,24 +138,24 @@ int main(void)
     assert(charge_config_charging_get(&charging));
     assert(strlen(charging.offline.card[49]) == 16 && strlen(charging.offline.vin[49]) == 17);
     uint16_t card[9] = { 0x4100 };
-    assert(!charge_config_charging_mb_write(0x10, 9, card));
+    assert(!charge_config_charging_mb_write(NULL, 0x10, 9, card));
     assert(charge_config_charging_get(&charging));
     assert(strlen(charging.offline.card[1]) == 16);
     memset(card, 'X', sizeof(card));
-    assert(charge_config_charging_mb_write(0x10, 9, card) == 3);
-    assert(charge_config_charging_mb_write(5, 2, (uint16_t[]){0,101}) == 3);
+    assert(charge_config_charging_mb_write(NULL, 0x10, 9, card) == 3);
+    assert(charge_config_charging_mb_write(NULL, 5, 2, (uint16_t[]){0,101}) == 3);
     assert(!locked && !active);
     assert(charge_config_charging_get(&charging));
     assert(!strcmp(charging.offline.card[0],"A") && charging.boost_mode_enabled == 1);
-    assert(charge_config_electrical_mb_write(26, 1, (uint16_t[]){4}) == 3);
+    assert(charge_config_electrical_mb_write(NULL, 26, 1, (uint16_t[]){4}) == 3);
 
     CONFIG_POS_ORDER_T pos = {0};
     pos.amount[1] = -2;
     memcpy(pos.account[1],"test",5);
     assert(charge_config_pos_publish(&pos));
-    assert(!charge_config_pos_mb_read(0x105, 4, out));
+    assert(!charge_config_pos_mb_read(NULL, 0x105, 4, out));
     assert(out[0] == 0xffff && out[3] == 0xfffe);
-    assert(!charge_config_pos_mb_read(0x1af, 10, out) && !out[0] && !out[1]);
+    assert(!charge_config_pos_mb_read(NULL, 0x1af, 10, out) && !out[0] && !out[1]);
     const modbus_region_t *boot = modbus_region_find(0x8000);
     assert(boot && !boot->write && boot == modbus_region_find(0x8FFF));
     assert(!modbus_region_find(0x9000));
@@ -167,15 +167,15 @@ int main(void)
     record.certificate[0] = 0x33;
     record.certificate[4095] = 0x55;
     assert(charge_config_record_publish(&record));
-    assert(!boot->read(0, 1, out) && out[0] == 1);
+    assert(!boot->read(NULL, 0, 1, out) && out[0] == 1);
     info.valid = 0;
     assert(charge_config_boot_publish(&info));
-    assert(boot->read(0x063, 1, out) == 2);
-    assert(!boot->read(0x100, 1, out) && out[0] == 0x1100);
-    assert(!boot->read(0x300, 1, out) && out[0] == 0x2200);
-    assert(!boot->read(0x500, 1, out) && out[0] == 0x3300);
-    assert(!boot->read(0xCFF, 1, out) && out[0] == 0x55);
-    assert(boot->read(0xD00, 1, out) == 2);
+    assert(boot->read(NULL, 0x063, 1, out) == 2);
+    assert(!boot->read(NULL, 0x100, 1, out) && out[0] == 0x1100);
+    assert(!boot->read(NULL, 0x300, 1, out) && out[0] == 0x2200);
+    assert(!boot->read(NULL, 0x500, 1, out) && out[0] == 0x3300);
+    assert(!boot->read(NULL, 0xCFF, 1, out) && out[0] == 0x55);
+    assert(boot->read(NULL, 0xD00, 1, out) == 2);
     assert(!locked && !active);
     printf("PASS: %u fields, page reads, permissions, allocation failure, cleanup, rollback, snapshots\n", checked);
     return 0;

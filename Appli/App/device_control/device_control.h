@@ -3,7 +3,7 @@
 
 #include "ch340.h"
 
-/* 只提交模式切换请求，返回 true 表示入队成功。 */
-bool device_control_request_ch340_mode(ch340_mode_t mode);
+/* 同步切换 CH340 模式，调用方负责等待当前协议发送完成。 */
+bool device_control_set_ch340_mode(ch340_mode_t mode);
 
 #endif

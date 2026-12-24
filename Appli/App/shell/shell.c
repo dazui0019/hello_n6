@@ -8,6 +8,7 @@
 #include "shell/cmd/shell_cmd.h"
 #include "shell_log_buffer.h"
 #include "ch340.h"
+#include "device_control.h"
 #include "modbus_server.h"
 #include <string.h>
 
@@ -114,7 +115,7 @@ static bool shell_enter_modbus(void)
         }
         osDelay(1U);
     }
-    if (!ch340_set_mode(CH340_MODE_MODBUS))
+    if (!device_control_set_ch340_mode(CH340_MODE_MODBUS))
     {
         shell_port_write_str("CH340 switch failed\r\n");
         return false;
