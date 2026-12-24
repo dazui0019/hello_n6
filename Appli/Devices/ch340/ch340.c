@@ -160,3 +160,21 @@ bool ch340_transmit(ch340_mode_t source, const uint8_t *data, uint16_t len)
     (void)osMutexRelease(tx_lock);
     return sent;
 }
+
+static volatile uint32_t uart_error_count;
+static volatile uint32_t uart_last_error;
+static volatile bool rx_restart_failed;
+
+void USART1_ErrorCallback(void)
+{
+    uart_error_count++;
+    uart_last_error = huart1.ErrorCode;
+
+    if (huart1.RxState == HAL_UART_STATE_READY)
+    {
+        rx_pos = 0U;
+
+        rx_restart_failed =
+            HAL_UARTEx_ReceiveToIdle_DMA(&huart1, rx_buffer, sizeof(rx_buffer)) != HAL_OK;
+    }
+}
