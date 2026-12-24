@@ -74,7 +74,6 @@ int charge_config_system_mb_read(modbus_server_t *server, uint16_t offset, uint1
     {
         return NMBS_EXCEPTION_SERVER_DEVICE_FAILURE;
     }
-    LOG_ASYNC_D("mb read: [%d](%d)", offset, count);
     if (!charge_config_lock())
     {
         return NMBS_EXCEPTION_SERVER_DEVICE_FAILURE;
