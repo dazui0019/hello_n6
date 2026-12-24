@@ -87,6 +87,29 @@ test('imports reject wrong pages, secrets and invalid values',()=>{
     assert.throws(()=>importSettings(server,{...input,values}))
 })
 
+test('CH340 requests acknowledge FC06 without changing the FC03 mode',async t=>{
+  const page=regions.find(p=>p.id==='control')
+  const mode=page.entries.find(e=>e.key==='ch340_mode')
+  assert.deepEqual(groups(page).map(g=>[g.start,g.count]),[[0x1000,1]])
+  assert.throws(()=>encode(mode,2))
+  assert.throws(()=>importSettings(page,{version:1,page:page.id,values:{ch340_mode:1}}))
+  const log=[]
+  const session=new Session(f=>log.push(f),()=>assert.fail('unexpected disconnect'))
+  t.after(()=>session.close())
+  const run=async cmd=>{
+    const result=await session.send(cmd)
+    assert.ok(result.ok,result.error)
+    return result.values
+  }
+  await run({op:'connect',settings:{port:'sim',unit:1,baud:115200}})
+  assert.deepEqual(await run({op:'write',key:mode.key,value:1}),{})
+  assert.deepEqual(await run({op:'read',page:page.id}),{ch340_mode:0})
+  assert.deepEqual(await run({op:'write',key:mode.key,value:0}),{})
+  assert.deepEqual(log.filter(f=>f.dir==='TX').map(f=>f.text.slice(0,17)),[
+    '01 06 10 00 00 01','01 03 10 00 00 01','01 06 10 00 00 00'
+  ])
+})
+
 test('RTU requests are serialized, verified and redacted',async t=>{
   const log=[]
   const session=new Session(f=>log.push(f),()=>assert.fail('unexpected disconnect'))

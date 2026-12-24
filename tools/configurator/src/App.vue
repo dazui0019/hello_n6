@@ -10,7 +10,7 @@ const settings = reactive({port:'sim', baud:115200, unit:1})
 const page = ref(regions[0])
 const search = ref('')
 const workspace = ref<HTMLElement>()
-const readOnly = computed(()=>page.value.entries.every(e=>e.access==='RO'))
+const hasSettings = computed(()=>page.value.entries.some(e=>e.access!=='RO' && !e.request))
 const visibleEntries = computed(()=>{
   const term=search.value.trim().toLowerCase()
   return page.value.entries.filter(e=>!term || [e.name,e.key,hex(page.value.start+e.offset)].some(s=>s.toLowerCase().includes(term)))
@@ -30,7 +30,8 @@ const counts=reactive({TX:0,RX:0,ERR:0})
 const fileInput=ref<HTMLInputElement>()
 const status=ref('')
 const hex=(v:number)=>'0x'+v.toString(16).padStart(4,'0').toUpperCase()
-const changed=(e:Entry)=> e.access==='WO'?!!draft[e.key]:e.access!=='RO' && e.key in current && draft[e.key]!==current[e.key]
+const changed=(e:Entry)=> !e.request && (e.access==='WO'?!!draft[e.key]:e.access!=='RO' && e.key in current && draft[e.key]!==current[e.key])
+const label=(e:Entry,value:Value)=>e.labels?.[value] ?? String(value)
 const modified = computed(()=>page.value.entries.filter(changed))
 const hasChanges=()=>regions.some(p=>p.entries.some(changed))
 const loaded=computed(()=>connected.value && page.value.entries.every(e=>e.access==='WO'||e.masked||e.key in current))
@@ -56,7 +57,7 @@ function display(e:Entry){
   const value=current[e.key]
   if(value===undefined)return '—'
   if(e.widget==='switch')return value?'已启用':'已禁用'
-  return value===''?'空字符串':String(value)
+  return value===''?'空字符串':label(e,value)
 }
 function append(frame:Frame){
   counts[frame.dir]++
@@ -118,6 +119,18 @@ async function navigate(index:number){
   status.value=''
   if(connected.value)await read()
 }
+async function sendRequest(e:Entry){
+  const value=draft[e.key]
+  status.value='正在发送请求'
+  try{
+    await send({op:'write',key:e.key,value})
+    status.value='请求已提交 · '+label(e,value)
+    ElMessage.success(status.value)
+  }catch(err){
+    status.value='请求发送失败'
+    throw err
+  }
+}
 async function write(list:Entry[]){
   const items=[...list]
   if(!loaded.value || !items.length)return
@@ -145,7 +158,7 @@ async function write(list:Entry[]){
 }
 function exportPage(){
   const values:Values={}
-  for(const e of page.value.entries)if(e.access==='RW'){
+  for(const e of page.value.entries)if(e.access==='RW' && !e.request){
     encode(e,draft[e.key])
     values[e.key]=draft[e.key]
   }
@@ -215,13 +228,13 @@ onMounted(()=>{
         <h1>{{page.name}}</h1><span class="range">{{hex(page.start)}} – {{hex(page.start+page.count-1)}}</span>
         <span class="space"></span>
         <input type="file" ref="fileInput" accept="application/json,.json" hidden @change="guard(importPage)">
-        <ElButton v-if="!readOnly" :icon="Upload" :disabled="!loaded||busy" @click="fileInput?.click()">导入本页</ElButton>
-        <ElButton v-if="!readOnly" :icon="Download" :disabled="!loaded||busy" @click="guard(async()=>exportPage())">导出本页</ElButton>
+        <ElButton v-if="hasSettings" :icon="Upload" :disabled="!loaded||busy" @click="fileInput?.click()">导入本页</ElButton>
+        <ElButton v-if="hasSettings" :icon="Download" :disabled="!loaded||busy" @click="guard(async()=>exportPage())">导出本页</ElButton>
       </div>
       <div class="note"><InfoFilled/>{{page.note}}</div>
       <ElInput v-if="page.entries.length>10" v-model="search" class="filter" clearable placeholder="筛选参数名称、字段或十六进制地址"/>
       <article>
-        <div class="grid labels"><span>参数名称</span><span>寄存器地址</span><span>当前值</span><span>设置值</span><span>操作</span></div>
+        <div class="grid labels"><span>参数名称</span><span>寄存器地址</span><span>当前值</span><span>{{page.id==='control'?'请求值':'设置值'}}</span><span>操作</span></div>
         <div v-for="e in visibleEntries" :key="e.key" :data-key="e.key" class="grid row" :class="{changed:changed(e)}">
           <div class="field">{{e.name}}<small>{{e.key}}</small></div>
           <div class="addr">{{hex(page.start+e.offset)}}<small>{{e.type.toUpperCase()}} · {{e.count}} 字</small></div>
@@ -231,14 +244,15 @@ onMounted(()=>{
             <div v-else-if="!loaded" class="placeholder">—</div>
             <ElInputNumber v-else-if="e.widget==='number'" :model-value="Number(draft[e.key])" :min="e.min" :max="e.max" :disabled="busy" :step-strictly="true" controls-position="right" @update:model-value="v=>update(e,v??NaN)"/>
             <ElSelect v-else-if="e.widget==='select'" :model-value="draft[e.key]" :disabled="busy" @update:model-value="v=>update(e,v)">
-              <ElOption v-for="opt in e.options" :key="opt" :label="String(opt)" :value="opt"/>
+              <ElOption v-for="opt in e.options" :key="opt" :label="label(e,opt)" :value="opt"/>
             </ElSelect>
             <div v-else-if="e.widget==='switch'" class="switch"><ElSwitch :model-value="draft[e.key]" :active-value="1" :inactive-value="0" :disabled="busy" @update:model-value="v=>update(e,Number(v))"/>{{draft[e.key]?'启用':'禁用'}}</div>
             <ElInput v-else :model-value="draft[e.key]" :type="e.widget==='password'?'password':'text'" :placeholder="e.placeholder||'未设置'" :disabled="busy" autocomplete="off" @update:model-value="v=>update(e,v)"/>
             <div v-if="failed[e.key]||validate(e)" class="invalid">{{failed[e.key]||validate(e)}}</div>
           </div>
           <div v-if="e.access!=='RO'" class="action">
-            <span v-if="verified[e.key]&&!changed(e)" class="verified"><Select/>{{e.access==='WO'?'已写入':'已验证'}}</span>
+            <ElButton v-if="e.request" plain type="primary" size="small" :disabled="busy||!loaded" @click="guard(()=>sendRequest(e))">发送</ElButton>
+            <span v-else-if="verified[e.key]&&!changed(e)" class="verified"><Select/>{{e.access==='WO'?'已写入':'已验证'}}</span>
             <ElButton v-else plain type="primary" size="small" :disabled="busy||!loaded||!changed(e)||!!validate(e)" @click="guard(()=>write([e]))">写入</ElButton>
           </div>
         </div>
@@ -247,7 +261,7 @@ onMounted(()=>{
           <span class="space"></span>
           <ElButton v-if="modified.length" text :disabled="busy" @click="modified.forEach(e=>update(e,current[e.key]??''))">撤销修改</ElButton>
           <ElButton :icon="RefreshRight" :disabled="!connected||busy" @click="guard(read)">读取本页</ElButton>
-          <ElButton v-if="!readOnly" id="apply" type="primary" :disabled="busy||!loaded||!modified.length||modified.some(e=>!!validate(e))" @click="guard(()=>write(modified))">写入全部修改项</ElButton>
+          <ElButton v-if="hasSettings" id="apply" type="primary" :disabled="busy||!loaded||!modified.length||modified.some(e=>!!validate(e))" @click="guard(()=>write(modified))">写入全部修改项</ElButton>
         </footer>
       </article>
       <div class="footnote">{{demo?'模拟设备 · 断开后还原默认值':'当前固件只更新 RAM · 重启后恢复默认值'}}</div>

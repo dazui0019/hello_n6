@@ -123,7 +123,7 @@ export class Session {
       const result=await this.trace(c.writeRegisters(address,words),secret)
       if(result.address!==address || result.length!==words.length) throw new Error('多写响应不匹配')
     }
-    if(secret) return {}
+    if(secret || entry.request) return {}
     const {data}=await this.trace(c.readHoldingRegisters(address,words.length))
     const actual=decode(entry,data)
     if (actual!==cmd.value) throw new Error(entry.name+' 回读不一致，请重新读取')

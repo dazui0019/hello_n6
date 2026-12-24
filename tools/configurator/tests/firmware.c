@@ -15,6 +15,7 @@
 static const modbus_region_t *current;
 static unsigned checked;
 extern int locked;
+void check_device_control(void);
 static bool fail_alloc;
 static void *active;
 static size_t allocated;
@@ -121,6 +122,7 @@ int main(void)
     assert(charge_config_charging_mb_read(0, 1, out) == 4);
     assert(!modbus_region_find(0x3000));
     modbus_map_init();
+    check_device_control();
     region(0x3000, 0x0400);
     read_range(0x3000, 1);
     fail_alloc = true;

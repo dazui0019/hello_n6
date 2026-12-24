@@ -7,6 +7,7 @@ const {regions, encode, groups} = require('../out/shared/config')
 const app = path.resolve(__dirname,'../../../Appli/App')
 const config = path.join(app,'device_config')
 const modbus = path.join(app,'modbus')
+const control = path.join(app,'device_control')
 const temp = fs.mkdtempSync(path.join(os.tmpdir(),'n6-config-'))
 const put=(file,text)=>fs.writeFileSync(path.join(temp,file),text)
 
@@ -26,6 +27,7 @@ for(const p of regions){
   checks.push('region('+p.start+','+p.count+');')
   for(const g of groups(p))checks.push('read_range(' + g.start + ',' + g.count + ');')
   for(const e of p.entries){
+    if(e.request)continue // 控制请求由 check_device_control 单独验证，不按配置值回读。
     const words=encode(e,e.access==='WO'?'test123':e.initial)
     const write=e.access==='RO' ? 'NULL' : '(uint16_t[]){'+encode(e,sample(e)).join(',')+'}'
     checks.push('check(' + [p.start+e.offset,e.count,'(uint16_t[]){'+words.join(',')+'}',write,Number(e.access==='WO')].join(',')+');')
@@ -43,7 +45,13 @@ int locked;
 #define osMutexRelease(m) (assert((m) && locked),locked=0)
 `)
   put('main.h','#include <assert.h>\n#define Error_Handler() assert(0)\n')
-  put('log.h','#define LOG_MODULE_REGISTER(...)\n#define LOG_ASYNC_D(...)\n')
+  put('log.h',`
+#include <stdio.h>
+#define LOG_MODULE_REGISTER(...)
+#define LOG_ASYNC_D(...)
+#define LOG_ASYNC_I(...) do { printf(__VA_ARGS__); putchar('\\n'); } while (0)
+#define LOG_I(...) LOG_ASYNC_I(__VA_ARGS__)
+`)
   put('FreeRTOS.h',`
 #include <stddef.h>
 void *pvPortMalloc(size_t size);
@@ -60,6 +68,8 @@ void vPortFree(void *ptr);
     '-o',program],{stdio:'inherit'})
   execFileSync(program,[],{stdio:'inherit',timeout:15000})
   execFileSync('gcc',['-std=c11','-Wall','-Werror','-I'+temp,'-I'+config,'-I'+dataDir,'-I'+adapterDir,'-I'+modbus,
+    '-I'+control,'-I'+path.join(app,'work_queue'),'-I'+path.resolve(app,'../Devices/ch340'),
+    path.join(__dirname,'device_control.c'),...sourcesIn(control),
     '-I'+path.resolve(app,'../../Libraries/nanoMODBUS'),path.join(__dirname,'firmware.c'),
     ...tables,...sourcesIn(adapterDir),path.join(modbus,'modbus_entry.c'),path.join(modbus,'modbus_region.c'),
     path.join(modbus,'modbus_map.c'),

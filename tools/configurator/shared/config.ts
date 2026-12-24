@@ -8,6 +8,8 @@ export interface Entry {
   access: 'RW' | 'RO' | 'WO'
   widget: 'number' | 'select' | 'switch' | 'text' | 'password'
   min?: number; max?: number; options?: number[]; placeholder?: string; initial: Value
+  labels?: Record<string,string>
+  request?: boolean // 控制请求只确认写应答，读值表示设备实际状态。
 }
 export interface Region {
   id: string; name: string; start: number; count: number; note: string; entries: Entry[]
@@ -105,7 +107,7 @@ export function importSettings(page:Region, input:unknown):Values {
     throw new Error('请导入本页导出的配置文件')
   const values:Values = {}
   for (const [key,value] of Object.entries(obj.values)) {
-    const e = page.entries.find(field=>field.key===key && field.access==='RW')
+    const e = page.entries.find(field=>field.key===key && field.access==='RW' && !field.request)
     if (!e) throw new Error('文件包含未知或不可导入的参数')
     encode(e,value)
     values[key] = value

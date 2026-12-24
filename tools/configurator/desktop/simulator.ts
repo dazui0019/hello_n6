@@ -46,7 +46,7 @@ export class Simulator extends EventEmitter {
           const words = Array.from({length:count},(_,i)=>frame.readUInt16BE((fc===6?4:7)+i*2))
           const value = decode(found.entry,words)
           const normalized = encode(found.entry,value)
-          if (found.entry.access !== 'WO') normalized.forEach((n,i)=>this.words.set(start+i,n))
+          if (found.entry.access !== 'WO' && !found.entry.request) normalized.forEach((n,i)=>this.words.set(start+i,n))
           body = Buffer.from(frame.subarray(0,6))
         } catch { body[2]=3 }
       }
