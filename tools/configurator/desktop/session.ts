@@ -2,6 +2,7 @@ import ModbusRTU from 'modbus-serial'
 import { SerialPort } from 'serialport'
 import { setTimeout as delay } from 'node:timers/promises'
 import { Simulator } from './simulator'
+import { TerminalPort } from './terminal-port'
 import { regions, fields, groups, encode, decode, serialBaudRates, stressPlan } from '../shared/config'
 import type { Command, Frame, Settings, Result, Values, StressOptions, StressStats } from '../shared/config'
 
@@ -25,13 +26,17 @@ function explain(err:unknown){
 
 export class Session {
   private client?:ModbusRTU
+  private port?:TerminalPort
   private queue = Promise.resolve()
   private stress?:AbortController
-  constructor(private log:(f:Frame)=>void,private lost:()=>void,private progress:(s:StressStats)=>void=()=>{}){}
+  constructor(private log:(f:Frame)=>void,private lost:()=>void,
+    private progress:(s:StressStats)=>void=()=>{},private output:(text:string)=>void=()=>{}){}
   stopStress(){
     this.stress?.abort()
   }
   send(cmd:Command):Promise<Result>{
+    if(cmd.op==='type' && this.stress)
+      return Promise.resolve({ok:false,error:'压测期间暂停终端输入',connected:!!this.client?.isOpen})
     if(cmd.op==='disconnect') this.stopStress()
     const job = this.queue.then(async()=>{
       try {
@@ -41,6 +46,8 @@ export class Session {
         const message=explain(error)
         this.frame('ERR',message)
         return {ok:false, error:message, connected:!!this.client?.isOpen}
+      } finally {
+        this.port?.resetRequest()
       }
     })
     this.queue = job.then(()=>{},()=>{})
@@ -75,28 +82,29 @@ export class Session {
       throw new Error('请检查波特率和站号')
     const demo=port==='sim'
     if(!demo && !(await ports()).includes(port)) throw new Error('找不到串口，请刷新列表')
-    const client=new ModbusRTU(demo?new Simulator():undefined)
+    const serial=demo?new Simulator():new SerialPort({path:port,baudRate:baud,autoOpen:false})
+    const transport=new TerminalPort(serial,this.output)
+    const client=new ModbusRTU(transport)
     const drop=()=>{
       if (this.client!==client) return
-      this.stopStress()
-      this.client=undefined
-      if(client.isOpen) client.close(()=>{})
+      void this.close()
       this.lost()
     }
     client.on('close',drop)
     client.on('error',drop)
-    if(demo) client.open()
-    else await client.connectRTUBuffered(port,{baudRate:baud,dataBits:8,parity:'none',stopBits:1})
+    await new Promise<void>((resolve,reject)=>client.open((err?:Error)=>err?reject(err):resolve()))
     client.setID(unit)
     client.setTimeout(1200)
     Object.assign(client,{isDebugEnabled:true})
     this.client=client
+    this.port=transport
   }
 
   async close(){
     this.stopStress()
     const client=this.client
     this.client=undefined
+    this.port=undefined
     if(client?.isOpen) await new Promise<void>(resolve=>client.close(()=>resolve()))
   }
 
@@ -127,6 +135,7 @@ export class Session {
           stats.failed++
           stats.lastError=stats.target+' · '+explain(err)
           this.frame('ERR',stats.lastError)
+          this.port?.resetRequest()
         }
         if(++index===plan.length){
           index=0
@@ -150,6 +159,11 @@ export class Session {
     if (cmd.op==='disconnect') {await this.close();return}
     const c=this.client
     if(!c?.isOpen) throw new Error('请先连接设备')
+    if(cmd.op==='type'){
+      if(typeof cmd.text!=='string'||!cmd.text.length||cmd.text.length>65536)throw new Error('终端输入长度无效')
+      await this.port!.type(cmd.text)
+      return
+    }
     if(cmd.op==='stress'){await this.stressRead(c,cmd.options);return}
     if(cmd.op==='read'){
       const page=regions.find(p=>p.id===cmd.page)

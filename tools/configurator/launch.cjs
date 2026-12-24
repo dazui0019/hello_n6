@@ -12,7 +12,7 @@ function run(executable, ...args) {
   if (result.status !== 0) process.exit(result.status ?? 1)
 }
 
-if (!existsSync('node_modules/electron/package.json')) {
+if (['electron','@xterm/xterm','@xterm/addon-fit'].some(name=>!existsSync('node_modules/'+name+'/package.json'))) {
   const npm = process.env.npm_execpath || join(dirname(process.execPath), 'node_modules/npm/bin/npm-cli.js')
   run(process.execPath, npm, 'ci')
 }

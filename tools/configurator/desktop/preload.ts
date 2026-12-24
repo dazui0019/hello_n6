@@ -6,6 +6,7 @@ const bridge:Bridge = {
   stopStress:()=>ipcRenderer.send('stop-stress'),
   onStress:fn=>ipcRenderer.on('stress',(_,stats)=>fn(stats)),
   onFrame:fn=>ipcRenderer.on('frame',(_,frame)=>fn(frame)),
+  onTerminal:fn=>ipcRenderer.on('terminal',(_,text)=>fn(text)),
   onLost:fn=>ipcRenderer.on('lost',()=>fn())
 }
 contextBridge.exposeInMainWorld('device',bridge)

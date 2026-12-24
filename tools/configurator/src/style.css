@@ -72,19 +72,21 @@ footer{height:66px;border-top:1px solid #e8edf4;padding:0 22px}
 .metrics b{display:block;margin-top:6px;font:600 22px var(--mono);color:#1e3351}
 .metrics .ok{color:#108566}
 .metrics .bad{color:#be3737}
-.console{height:clamp(150px,24vh,320px);background:#16243a;color:#dae5f7;overflow:hidden}
+.console{height:clamp(190px,29vh,360px);background:#16243a;color:#dae5f7;overflow:hidden;flex-shrink:0}
+main:has(.console.expanded:not(.collapsed)) .workspace{display:none}
+.console.expanded:not(.collapsed){flex:1;min-height:0}
 .console.collapsed{height:46px}
 .toolbar{height:46px;gap:20px;font-size:13px;background:#1d2e49;padding:0 27px}
 .toolbar button{gap:6px;font-size:12px;padding:2px;color:#bacbe3}
 .toolbar button:hover{color:white}
 .toolbar svg{width:15px}
-.toolbar b,.frame b{font:600 12px var(--mono);color:#77baff}
-.toolbar b:nth-of-type(2),.frame .RX{color:#56dfbd}
-.toolbar .err,.frame .ERR{color:#ff998f}
-.frames{height:calc(100% - 46px);overflow:auto;padding:10px 28px}
-.empty{color:#93a7c6;font-size:13px;margin-top:7px}
-.frame{display:grid;grid-template-columns:77px 41px 1fr;font:13px/23px var(--mono);overflow-wrap:anywhere}
-.frame b{line-height:23px}
-time{color:#8ea2bf}
+.toolbar b{font:600 12px var(--mono);color:#77baff}
+.toolbar b:nth-of-type(2){color:#56dfbd}
+.toolbar .err{color:#ff998f}
+.toolbar .hint,.toolbar label{font-size:12px;color:#bacbe3}
+.toolbar label{display:flex;gap:4px;align-items:center;cursor:pointer}
+.frames{height:calc(100% - 60px);overflow:hidden;margin:7px 8px 7px 26px;cursor:text}
+.collapsed .frames{display:none}
+.frames .xterm{height:100%}
 @media(max-width:1120px){.layout{grid-template-columns:175px 1fr}.workspace,header{padding-inline:19px}.grid{gap:10px;padding-inline:15px;grid-template-columns:1.25fr .83fr 1fr 1.55fr 68px}.brand{font-size:17px;padding-left:4px}.row small{font-size:11px}}
 @media(max-height:795px){header{min-height:60px}.workspace{padding-top:16px}.note{margin:8px 0 15px}.row{min-height:63px;padding-block:7px}footer{height:56px}.console{height:150px}}

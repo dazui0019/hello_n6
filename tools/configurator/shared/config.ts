@@ -39,6 +39,7 @@ export function stressPlan(page:string){
     .flatMap(p=>groups(p).map(group=>({page:p,group})))
 }
 export type Command =
+  | {op:'type'; text:string}
   | {op:'connect'; settings:Settings} | {op:'disconnect'}
   | {op:'stress'; options:StressOptions}
   | {op:'read'; page:string} | {op:'write'; key:string; value:Value}
@@ -49,6 +50,7 @@ export interface Bridge {
   stopStress():void
   onStress(fn:(stats:StressStats)=>void):void
   onFrame(fn:(frame:Frame)=>void):void
+  onTerminal(fn:(text:string)=>void):void
   onLost(fn:()=>void):void
 }
 

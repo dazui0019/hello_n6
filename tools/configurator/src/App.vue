@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { ref, reactive, computed, onMounted, nextTick } from 'vue'
+import { ref, reactive, computed, onMounted, watch } from 'vue'
+import SerialTerminal from './SerialTerminal.vue'
 import { ElInput, ElInputNumber, ElSwitch, ElSelect, ElOption, ElButton, ElMessage, ElMessageBox } from 'element-plus'
-import { Cpu, Connection, Refresh, RefreshRight, Upload, Download, SwitchButton, Delete, InfoFilled, ArrowDown, ArrowUp, Monitor, Select } from '@element-plus/icons-vue'
+import { Cpu, Connection, Refresh, RefreshRight, Upload, Download, SwitchButton, InfoFilled, Monitor, Select } from '@element-plus/icons-vue'
 import { Odometer } from '@element-plus/icons-vue'
 import { regions, encode, importSettings, serialBaudRates, stressPlan } from '../shared/config'
-import type { Frame, Entry, Bridge, Command, Value, Values, StressStats } from '../shared/config'
+import type { Entry, Bridge, Command, Value, Values, StressStats } from '../shared/config'
 
 const api=(window as Window & typeof globalThis & {device:Bridge}).device
 const settings = reactive({port:'sim', baud:115200, unit:1})
@@ -49,10 +50,9 @@ const current = reactive<Values>({})
 const draft = reactive<Values>({})
 const failed = reactive<Record<string,string>>({})
 const verified = reactive<Record<string,boolean>>({})
-const log = ref<Frame[]>([])
-const logBox=ref<HTMLElement>()
-const collapsed=ref(false)
-const counts=reactive({TX:0,RX:0,ERR:0})
+const terminal=ref<InstanceType<typeof SerialTerminal>>()
+const autoRead=ref(demo.value)
+watch(demo,value=>{autoRead.value=value})
 const fileInput=ref<HTMLInputElement>()
 const status=ref('')
 const hex=(v:number)=>'0x'+v.toString(16).padStart(4,'0').toUpperCase()
@@ -84,16 +84,6 @@ function display(e:Entry){
   if(value===undefined)return '—'
   if(e.widget==='switch')return value?'已启用':'已禁用'
   return value===''?'空字符串':label(e,value)
-}
-function append(frame:Frame){
-  counts[frame.dir]++
-  log.value.push(frame)
-  if(log.value.length>300)log.value.shift()
-  nextTick(()=>{if(logBox.value)logBox.value.scrollTop=logBox.value.scrollHeight})
-}
-function clearLog(){
-  log.value=[]
-  counts.TX=counts.RX=counts.ERR=0
 }
 function notifyError(error:unknown){ElMessage.error(message(error))}
 async function guard(action:()=>Promise<void>){
@@ -133,9 +123,9 @@ async function toggle(){
     reset()
   } else {
     reset()
-    clearLog()
+    terminal.value?.clear()
     await send({op:'connect',settings:{...settings}})
-    if(!testing.value)await read()
+    if(!testing.value&&autoRead.value)await read()
   }
 }
 async function navigate(index:number){
@@ -144,7 +134,7 @@ async function navigate(index:number){
   workspace.value?.scrollTo(0,0)
   page.value=regions[index]
   status.value=''
-  if(connected.value)await read()
+  if(connected.value&&autoRead.value)await read()
 }
 async function sendRequest(e:Entry){
   const value=draft[e.key]
@@ -207,7 +197,6 @@ async function importPage(){
 }
 onMounted(()=>{
   api.onStress(s=>stats.value=s)
-  api.onFrame(append)
   api.onLost(()=>{connected.value=false;reset();ElMessage.error('串口已断开，请重新连接')})
   guard(refresh)
 })
@@ -331,16 +320,7 @@ onMounted(()=>{
       <div class="footnote">{{demo?'模拟设备 · 断开后还原默认值':'当前固件只更新 RAM · 重启后恢复默认值'}}</div>
       </template>
     </section>
-    <section class="console" :class="{collapsed}">
-      <div class="toolbar"><strong>通信日志</strong><b>TX {{counts.TX}}</b><b>RX {{counts.RX}}</b><b v-if="counts.ERR" class="err">ERR {{counts.ERR}}</b>
-        <span class="space"></span><button @click="clearLog"><Delete/>清空</button>
-        <button title="折叠或展开日志" @click="collapsed=!collapsed"><component :is="collapsed?ArrowUp:ArrowDown"/></button>
-      </div>
-      <div class="frames" ref="logBox">
-        <div v-if="!log.length" class="empty">等待通信报文…</div>
-        <div class="frame" v-for="(f,i) in log" :key="i"><time>{{f.time}}</time><b :class="f.dir">{{f.dir}}</b><span>{{f.text}}</span></div>
-      </div>
-    </section>
+    <SerialTerminal ref="terminal" :api="api" :connected="connected" :busy="busy" v-model:auto-read="autoRead"/>
   </main>
 </div>
 </template>

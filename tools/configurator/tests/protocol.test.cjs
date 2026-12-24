@@ -3,6 +3,9 @@ const assert = require('node:assert/strict')
 const { groups, regions, encode, decode, importSettings } = require('../out/shared/config')
 const { Session } = require('../out/desktop/session')
 const { Simulator } = require('../out/desktop/simulator')
+const { TerminalPort } = require('../out/desktop/terminal-port')
+const { EventEmitter } = require('node:events')
+const { setTimeout:delay } = require('node:timers/promises')
 const [system,server] = regions
 const [addr,baud,mac] = system.entries
 const [url,key,vendor] = server.entries
@@ -109,6 +112,53 @@ test('CH340 requests acknowledge FC06 without changing the FC03 mode',async t=>{
   assert.deepEqual(log.filter(f=>f.dir==='TX').map(f=>f.text.slice(0,17)),[
     '01 06 10 00 00 01','01 03 10 00 00 01','01 06 10 00 00 00'
   ])
+})
+
+test('terminal transmits individual keys unchanged, decodes split UTF-8 and separates RTU frames',async()=>{
+  const serial=new EventEmitter()
+  const writes=[],frames=[]
+  let output=''
+  serial.write=(data,done)=>{writes.push(data);done?.()}
+  const port=new TerminalPort(serial,s=>output+=s)
+  port.on('data',frame=>frames.push(frame))
+  for(const key of ['a','\x7f','\x03','\x1b[A','\r'])await port.type(key)
+  assert.deepEqual(writes.map(b=>b.toString('hex')),['61','7f','03','1b5b41','0d'])
+  const utf8=Buffer.from('测试\r\n')
+  serial.emit('data',utf8.subarray(0,1))
+  serial.emit('data',utf8.subarray(1))
+  port.write(Buffer.from('010360000001','hex'))
+  await assert.rejects(port.type('z'),/Modbus/)
+  serial.emit('data',Buffer.from([99,1]))
+  serial.emit('data',Buffer.from([3,2,0]))
+  serial.emit('data',Buffer.from([1,0,0,62]))
+  port.write(Buffer.from('010360000001','hex'))
+  serial.emit('data',Buffer.from([1,131,2,0,0]))
+  const secret=Buffer.from('0110204000030648696464656e0000','hex')
+  port.write(secret)
+  serial.emit('data',secret.subarray(0,9))
+  serial.emit('data',Buffer.concat([secret.subarray(9),Buffer.from('0110204000030000','hex')]))
+  await delay(30)
+  assert.deepEqual(frames.map(f=>f.toString('hex')),['01030200010000','0183020000','0110204000030000'])
+  assert.equal(output,'测试\r\n>')
+})
+
+test('terminal typing is not queued behind a stress test and resumes after timeout',async t=>{
+  let output=''
+  const session=new Session(()=>{},()=>assert.fail('unexpected disconnect'),undefined,s=>output+=s)
+  t.after(()=>session.close())
+  const type=text=>session.send({op:'type',text})
+  assert.equal((await type('a')).ok,false)
+  await session.send({op:'connect',settings:{port:'sim',unit:1,baud:921600}})
+  const stress=session.send({op:'stress',options:{page:'system',rounds:1,intervalMs:0}})
+  await delay(5)
+  assert.equal((await type('x')).ok,false)
+  await stress
+  t.mock.method(Simulator.prototype,'write',()=>{},{times:1})
+  session.client.setTimeout(30)
+  assert.match((await session.send({op:'read',page:'system'})).error,/超时/)
+  assert.ok((await type('b')).ok)
+  await delay(30)
+  assert.equal(output,'b')
 })
 
 test('stress reads exactly the mapped FC03 groups and skips secrets',async t=>{
