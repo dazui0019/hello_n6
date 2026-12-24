@@ -31,9 +31,14 @@ int device_control_mb_read(modbus_server_t *server, uint16_t offset, uint16_t co
     }
 }
 
+/* 等 Modbus 应答发送完成后再释放 CH340。 */
+static void switch_to_shell(void)
+{
+    (void)device_control_set_ch340_mode(CH340_MODE_SHELL);
+}
+
 int device_control_mb_write(modbus_server_t *server, uint16_t offset, uint16_t count, const uint16_t *data)
 {
-    (void)server;
     if (data == NULL || count == 0)
     {
         return NMBS_EXCEPTION_ILLEGAL_DATA_VALUE;
@@ -54,7 +59,7 @@ int device_control_mb_write(modbus_server_t *server, uint16_t offset, uint16_t c
         {
             return shell_request_modbus() ? NMBS_ERROR_NONE : NMBS_EXCEPTION_SERVER_DEVICE_FAILURE;
         }
-        return device_control_set_ch340_mode(CH340_MODE_SHELL)
+        return modbus_server_set_post_action(server, switch_to_shell)
             ? NMBS_ERROR_NONE : NMBS_EXCEPTION_SERVER_DEVICE_FAILURE;
     default:
         return NMBS_EXCEPTION_ILLEGAL_DATA_ADDRESS;
