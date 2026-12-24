@@ -1,4 +1,5 @@
 #include "shell_port.h"
+#include "shell.h"
 #include "ch340.h"
 #include "modbus_server.h"
 #include <string.h>
@@ -24,7 +25,7 @@ bool shell_port_transmit(const uint8_t *data, uint16_t len)
 /* 写入发送缓冲区 */
 bool shell_port_write_bytes(const char *data, size_t len)
 {
-    if (ch340_get_mode() != CH340_MODE_SHELL) {
+    if (!shell_active()) {
         return false;
     }
     if (len == 0U) {

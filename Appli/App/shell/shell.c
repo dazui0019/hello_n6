@@ -143,7 +143,7 @@ static void shellRcvTask(void *argument)
             continue;
         }
 
-        while (ch340_get_mode() == CH340_MODE_SHELL)
+        while (shell_active())
         {
             size_t count = lwrb_read(&rx_rb, shellReadBuffer, sizeof(shellReadBuffer));
 
@@ -166,7 +166,7 @@ static void shellRcvTask(void *argument)
                 {
                     lwshell_input(&shellReadBuffer[start], i - start + 1U);
                     /* 如果在lwshell_input里面发生ch340模式切换, 则立即退出当前输入处理流程 */
-                    if (ch340_get_mode() != CH340_MODE_SHELL)
+                    if (!shell_active())
                     {
                         break;
                     }
@@ -174,7 +174,7 @@ static void shellRcvTask(void *argument)
                     start = i + 1U;
                 }
             }
-            if (ch340_get_mode() != CH340_MODE_SHELL)
+            if (!shell_active())
             {
                 break;
             }
@@ -213,6 +213,7 @@ static void shellTxTask(void *argument)
         for(;;)
         {
             size_t count = lwrb_get_linear_block_read_length(&tx_rb);
+            /* 切换等待期间仍需发完已入队的数据。 */
             if (count == 0U || ch340_get_mode() != CH340_MODE_SHELL)
             {
                 break;
@@ -241,7 +242,7 @@ static void shell_output(const char *str, lwshell_t *shell)
 
 bool shell_log_submit(const void *log, size_t size)
 {
-    if (shellRxSemaphore == NULL || ch340_get_mode() != CH340_MODE_SHELL ||
+    if (shellRxSemaphore == NULL || !shell_active() ||
         !shell_log_buffer_write(log, size)) {
         return false;
     }
