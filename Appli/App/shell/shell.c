@@ -14,7 +14,6 @@
 static const char shell_prompt[] = "shell:~$ ";
 static const lwshell_t *shell_instance;
 static bool terminal_mode = true;
-static bool ch340_switch_pending;
 
 static uint8_t shellReadBuffer[UART_RX_BUFFER_SIZE];    // shell 模块读取
 static osSemaphoreId_t shellRxSemaphore;
@@ -82,6 +81,8 @@ static int32_t shell_cmd_terminal(int32_t argc, char **argv)
     return 0;
 }
 
+static bool shell_enter_modbus(void);
+
 static int32_t shell_cmd_ch340(int32_t argc, char **argv)
 {
     if (argc != 2 || strcmp(argv[1], "modbus") != 0)
@@ -94,14 +95,12 @@ static int32_t shell_cmd_ch340(int32_t argc, char **argv)
         shell_port_write_str("CH340 Modbus not ready\r\n");
         return -1;
     }
-    ch340_switch_pending = true;
-    return 0;
+    return shell_enter_modbus() ? 0 : -1;
 }
 
-/* 在 lwshell 完成回显后执行，TX 任务在 DMA 完成后才从队列移除数据。 */
+/* TX 任务在 DMA 完成后才从队列移除数据。 */
 static bool shell_enter_modbus(void)
 {
-    ch340_switch_pending = false;
     const uint32_t start = osKernelGetTickCount();
     const uint32_t timeout = osKernelGetTickFreq() / 2U;
     shell_port_write_str("Switching to Modbus RTU. Reset to return to Shell.\r\n");
@@ -158,7 +157,8 @@ static void shellRcvTask(void *argument)
                 if (shellReadBuffer[i] == '\n')
                 {
                     lwshell_input(&shellReadBuffer[start], i - start + 1U);
-                    if (ch340_switch_pending && shell_enter_modbus())
+                    /* 如果在lwshell_input里面发生ch340模式切换, 则立即退出当前输入处理流程 */
+                    if (ch340_get_mode() != CH340_MODE_SHELL)
                     {
                         break;
                     }
