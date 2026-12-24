@@ -24,8 +24,9 @@ void charge_config_server_mb_init(CONFIG_SERVER_T *config)
     s_server = config;
 }
 
-int charge_config_server_mb_read(uint16_t offset, uint16_t count, uint16_t *data)
+int charge_config_server_mb_read(modbus_server_t *server, uint16_t offset, uint16_t count, uint16_t *data)
 {
+    (void)server;
     if (s_server == NULL)
     {
         return NMBS_EXCEPTION_SERVER_DEVICE_FAILURE;
@@ -40,7 +41,8 @@ int charge_config_server_mb_read(uint16_t offset, uint16_t count, uint16_t *data
     return result;
 }
 
-int charge_config_server_mb_write(uint16_t offset, uint16_t count, const uint16_t *data)
+int charge_config_server_mb_write(modbus_server_t *server, uint16_t offset, uint16_t count, const uint16_t *data)
 {
+    (void)server;
     return config_table_write(entries, ENTRY_COUNT, s_server, sizeof(*s_server), offset, count, data);
 }

@@ -1,6 +1,7 @@
 #ifndef MODBUS_REGION_H
 #define MODBUS_REGION_H
 
+#include "modbus_server.h"
 #include <stddef.h>
 #include <stdint.h>
 
@@ -9,8 +10,9 @@ extern "C" {
 #endif
 
 /* 回调使用区域内的相对寄存器地址，count 以 16 位寄存器为单位。 */
-typedef int (*modbus_region_read_t)(uint16_t offset, uint16_t count, uint16_t *data);
-typedef int (*modbus_region_write_t)(uint16_t offset, uint16_t count, const uint16_t *data);
+/* server 仅供当前回调同步使用，不应保存或传给其他任务。 */
+typedef int (*modbus_region_read_t)(modbus_server_t *server, uint16_t offset, uint16_t count, uint16_t *data);
+typedef int (*modbus_region_write_t)(modbus_server_t *server, uint16_t offset, uint16_t count, const uint16_t *data);
 
 /* Region：分配给模块的连续逻辑地址区间 [start, start + count)。 */
 typedef struct

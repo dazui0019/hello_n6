@@ -15,17 +15,30 @@
 
 LOG_MODULE_REGISTER(conf_modbus_server);
 
-typedef struct
+struct modbus_server
 {
     nmbs_t modbus;
     lwrb_t rx_rb;
     uint8_t rx_buffer[RX_RB_SIZE];
     osSemaphoreId_t rx_sem;
-} modbus_server_t;
+    modbus_post_action_t post_action;   /* 回调绑定在modbus实例上, 无法区分报文 */
+};
 
 static modbus_server_t modbus_server_485;
 static modbus_server_t modbus_server_ch340;
 static atomic_bool ch340_ready;
+
+bool modbus_server_set_post_action(modbus_server_t *server, modbus_post_action_t action)
+{
+    if (server == NULL || action == NULL || __get_IPSR() != 0U ||
+        server->modbus.msg.broadcast || server->post_action != NULL)
+    {
+        return false;
+    }
+
+    server->post_action = action;
+    return true;
+}
 
 bool modbus_ch340_ready(void)
 {
@@ -107,13 +120,16 @@ static const modbus_region_t *find_request_region(uint16_t address, uint16_t qua
 }
 
 /* 模块返回 0 表示成功，1～4 为 Modbus 异常码，其余错误统一返回设备故障。 */
-static nmbs_error region_result(int result)
+static nmbs_error region_result(modbus_server_t *server, int result)
 {
-    if (result == 0 || nmbs_error_is_exception(result))
+    if (result == NMBS_ERROR_NONE)
     {
-        return (nmbs_error)result;
+        return NMBS_ERROR_NONE;
     }
-    return NMBS_EXCEPTION_SERVER_DEVICE_FAILURE;
+
+    /* 请求执行失败: FC 0x17 先写后读，读失败时也要取消写阶段注册的动作。 */
+    server->post_action = NULL;
+    return nmbs_error_is_exception(result) ? (nmbs_error)result : NMBS_EXCEPTION_SERVER_DEVICE_FAILURE;
 }
 
 /* FC 0x03: Read Holding Registers. */
@@ -121,14 +137,15 @@ static nmbs_error read_holding_registers(uint16_t address, uint16_t quantity,
                                          uint16_t *registers_out, uint8_t unit_id, void *arg)
 {
     (void)unit_id;
-    (void)arg;
+    modbus_server_t *server = arg;
     const modbus_region_t *region = find_request_region(address, quantity);
     if (region == NULL || region->read == NULL)
     {
-        return NMBS_EXCEPTION_ILLEGAL_DATA_ADDRESS;
+        return region_result(server, NMBS_EXCEPTION_ILLEGAL_DATA_ADDRESS);
     }
 
-    return region_result(region->read(address - region->start, quantity, registers_out));
+    int result = region->read(server, address - region->start, quantity, registers_out);
+    return region_result(server, result);
 }
 
 /* FC 0x10: Write Multiple Registers. */
@@ -136,20 +153,33 @@ static nmbs_error write_multiple_registers(uint16_t address, uint16_t quantity,
                                            const uint16_t *registers, uint8_t unit_id, void *arg)
 {
     (void)unit_id;
-    (void)arg;
+    modbus_server_t *server = arg;
     const modbus_region_t *region = find_request_region(address, quantity);
     if (region == NULL || region->write == NULL)
     {
-        return NMBS_EXCEPTION_ILLEGAL_DATA_ADDRESS;
+        return region_result(server, NMBS_EXCEPTION_ILLEGAL_DATA_ADDRESS);
     }
 
-    return region_result(region->write(address - region->start, quantity, registers));
+    int result = region->write(server, address - region->start, quantity, registers);
+    return region_result(server, result);
 }
 
 /* FC 0x06: Write Single Register. */
 static nmbs_error write_single_register(uint16_t address, uint16_t value, uint8_t unit_id, void *arg)
 {
     return write_multiple_registers(address, 1, &value, unit_id, arg);
+}
+
+static void modbus_poll_once(modbus_server_t *server)
+{
+    nmbs_error err = nmbs_server_poll(&server->modbus);
+    /* 一次报文处理完成后, 执行post_action()回调 */
+    modbus_post_action_t action = server->post_action;
+    server->post_action = NULL;
+    if (err == NMBS_ERROR_NONE && action != NULL)
+    {
+        action();
+    }
 }
 
 static void modbus_task(void *argument)
@@ -171,6 +201,7 @@ static void modbus_task(void *argument)
 
     nmbs_callbacks callbacks;
     nmbs_callbacks_create(&callbacks);
+    callbacks.arg = server;
     callbacks.read_holding_registers = read_holding_registers;
     callbacks.write_single_register = write_single_register;
     callbacks.write_multiple_registers = write_multiple_registers;
@@ -194,7 +225,7 @@ static void modbus_task(void *argument)
 
     for (;;)
     {
-        (void)nmbs_server_poll(&server->modbus);
+        modbus_poll_once(server);
     }
 }
 

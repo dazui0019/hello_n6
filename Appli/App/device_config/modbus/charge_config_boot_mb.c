@@ -23,7 +23,8 @@ void charge_config_boot_mb_init(const CONFIG_BOOT_T *config)
     s_config = config;
 }
 
-int charge_config_boot_mb_read(uint16_t offset, uint16_t count, uint16_t *data)
+int charge_config_boot_mb_read(modbus_server_t *server, uint16_t offset, uint16_t count, uint16_t *data)
 {
+    (void)server;
     return config_table_read(entries, ENTRY_COUNT, s_config, offset, count, data);
 }

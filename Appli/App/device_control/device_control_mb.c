@@ -8,8 +8,9 @@ enum
     REG_CH340_MODE = 0x00,
 };
 
-int device_control_mb_read(uint16_t offset, uint16_t count, uint16_t *data)
+int device_control_mb_read(modbus_server_t *server, uint16_t offset, uint16_t count, uint16_t *data)
 {
+    (void)server;
     if (data == NULL || count == 0)
     {
         return NMBS_EXCEPTION_ILLEGAL_DATA_VALUE;
@@ -29,8 +30,9 @@ int device_control_mb_read(uint16_t offset, uint16_t count, uint16_t *data)
     }
 }
 
-int device_control_mb_write(uint16_t offset, uint16_t count, const uint16_t *data)
+int device_control_mb_write(modbus_server_t *server, uint16_t offset, uint16_t count, const uint16_t *data)
 {
+    (void)server;
     if (data == NULL || count == 0)
     {
         return NMBS_EXCEPTION_ILLEGAL_DATA_VALUE;
