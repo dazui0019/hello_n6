@@ -104,7 +104,7 @@ static bool shell_enter_modbus(void)
 {
     const uint32_t start = osKernelGetTickCount();
     const uint32_t timeout = osKernelGetTickFreq() / 2U;
-    shell_port_write_str("Switching to Modbus RTU. Reset to return to Shell.\r\n");
+    shell_port_write_str("Switching to Modbus RTU.\r\n");
     /* 等待发送任务把tx_rb里面的数据发送完毕(清空缓冲区) */
     while (lwrb_get_full(&tx_rb) != 0U)
     {
