@@ -2,6 +2,7 @@
 #include "modbus_region.h"
 
 #include "conf_mb_server.h"
+#include "device_control_mb.h"
 #include "charge_config_system_mb.h"
 #include "charge_config_server_mb.h"
 #include "charge_config_network_mb.h"
@@ -15,6 +16,8 @@
 
 /* modbus_region_find() 使用二分查找，Region 必须按起始地址升序排列。 */
 static const modbus_region_t regions[] = {
+    /* 设备控制 */
+    {0x1000, 0x0100, device_control_mb_read, device_control_mb_write},
     /* 设备配置 */
     {0x2000, 0x0100, charge_config_server_mb_read, charge_config_server_mb_write},
     {0x2200, 0x0100, charge_config_ocpp_mb_read, charge_config_ocpp_mb_write},

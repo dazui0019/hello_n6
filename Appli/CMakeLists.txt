@@ -74,6 +74,7 @@ include(App/shell/sources.cmake)
 include(App/modbus/sources.cmake)
 include(App/storage/sources.cmake)
 include(App/device_config/sources.cmake)
+include(App/device_control/sources.cmake)
 
 # Link directories setup
 target_link_directories(${CMAKE_PROJECT_NAME} PRIVATE
