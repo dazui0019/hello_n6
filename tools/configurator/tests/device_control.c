@@ -1,10 +1,30 @@
 #include "device_control.h"
+#include "shell.h"
 #include "modbus_region.h"
 #include <assert.h>
 #include <stdio.h>
 
 static ch340_mode_t actual_mode;
 static bool fail_switch;
+static bool requested;
+
+struct modbus_server {
+    modbus_post_action_t post_action;
+};
+
+bool modbus_server_set_post_action(modbus_server_t *server, modbus_post_action_t action)
+{
+    if (!server || !action || server->post_action)
+        return false;
+    server->post_action = action;
+    return true;
+}
+
+bool shell_request_modbus(void)
+{
+    requested = !fail_switch;
+    return requested;
+}
 
 ch340_mode_t ch340_get_mode(void) { return actual_mode; }
 
@@ -29,14 +49,22 @@ void check_device_control(void)
     assert(!device_control_set_ch340_mode((ch340_mode_t)2));
 
     actual_mode = CH340_MODE_SHELL;
-    assert(!region->write(NULL, 0, 1, &value));
+    fail_switch = true;
+    assert(region->write(NULL, 0, 1, &value) == 4 && !requested);
+    fail_switch = false;
+    assert(!region->write(NULL, 0, 1, &value) && requested);
+    assert(!region->read(NULL, 0, 1, &value) && value == 0);
+    /* 模拟 TX 任务排空后切换。 */
+    assert(device_control_set_ch340_mode(CH340_MODE_MODBUS));
     assert(!region->read(NULL, 0, 1, &value) && value == 1);
 
-    fail_switch = true;
+    modbus_server_t server = {0};
     assert(region->write(NULL, 0, 1, (uint16_t[]){0}) == 4);
+    assert(!region->write(&server, 0, 1, (uint16_t[]){0}));
+    assert(server.post_action);
     assert(!region->read(NULL, 0, 1, &value) && value == 1);
-    fail_switch = false;
-    assert(!region->write(NULL, 0, 1, (uint16_t[]){0}));
+    /* 模拟正常应答发送完成。 */
+    server.post_action();
     assert(!region->read(NULL, 0, 1, &value) && value == 0);
-    puts("PASS: synchronous CH340 mode changes and switch failure");
+    puts("PASS: CH340 switch request, actual mode readback and failure");
 }
