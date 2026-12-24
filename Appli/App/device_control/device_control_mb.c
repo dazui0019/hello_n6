@@ -1,5 +1,6 @@
 #include "device_control_mb.h"
 #include "device_control.h"
+#include "shell.h"
 #include "nanomodbus.h"
 #include <stddef.h>
 
@@ -49,7 +50,11 @@ int device_control_mb_write(modbus_server_t *server, uint16_t offset, uint16_t c
         {
             return NMBS_EXCEPTION_ILLEGAL_DATA_VALUE;
         }
-        return device_control_set_ch340_mode(data[0] ? CH340_MODE_MODBUS : CH340_MODE_SHELL)
+        if (data[0] == 1U)
+        {
+            return shell_request_modbus() ? NMBS_ERROR_NONE : NMBS_EXCEPTION_SERVER_DEVICE_FAILURE;
+        }
+        return device_control_set_ch340_mode(CH340_MODE_SHELL)
             ? NMBS_ERROR_NONE : NMBS_EXCEPTION_SERVER_DEVICE_FAILURE;
     default:
         return NMBS_EXCEPTION_ILLEGAL_DATA_ADDRESS;

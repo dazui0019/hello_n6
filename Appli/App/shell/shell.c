@@ -90,6 +90,36 @@ static int32_t shell_cmd_terminal(int32_t argc, char **argv)
     return 0;
 }
 
+/* 外部任务只通知 RX，避免和命令回显同时写 tx_rb。 */
+#define SHELL_REQUEST_MODBUS (1U << 0)
+
+bool shell_request_modbus(void)
+{
+    if (!modbus_ch340_ready() || shellRcvTaskHandle == NULL || shellTxTaskHandle == NULL)
+    {
+        return false;
+    }
+    if (!shell_active())
+    {
+        return true;
+    }
+    if (osThreadFlagsSet(shellRcvTaskHandle, SHELL_REQUEST_MODBUS) & osFlagsError)
+    {
+        return false;
+    }
+    (void)osSemaphoreRelease(shellRxSemaphore);
+    return true;
+}
+
+static void shell_begin_modbus_switch(void)
+{
+    /* 置位后 shell_active() 会禁止新输出，先把最后一条提示入队。 */
+    shell_port_write_str("Switching to Modbus RTU.\r\n");
+    switch_start = osKernelGetTickCount();
+    atomic_store(&switch_pending, true);
+    (void)osSemaphoreRelease(shellTxSemaphore);
+}
+
 static int32_t shell_cmd_ch340(int32_t argc, char **argv)
 {
     if (argc != 2 || strcmp(argv[1], "modbus") != 0)
@@ -102,11 +132,7 @@ static int32_t shell_cmd_ch340(int32_t argc, char **argv)
         shell_port_write_str("CH340 Modbus not ready\r\n");
         return -1;
     }
-    /* 置位后 shell_active() 会禁止新输出，先把最后一条提示入队。 */
-    shell_port_write_str("Switching to Modbus RTU.\r\n");
-    switch_start = osKernelGetTickCount();
-    atomic_store(&switch_pending, true);
-    (void)osSemaphoreRelease(shellTxSemaphore);
+    shell_begin_modbus_switch();
     return 0;
 }
 
@@ -139,8 +165,21 @@ static void shellRcvTask(void *argument)
             continue;
         }
 
-        while (shell_active())
+        for (;;)
         {
+            if (osThreadFlagsGet() & SHELL_REQUEST_MODBUS)
+            {
+                (void)osThreadFlagsClear(SHELL_REQUEST_MODBUS);
+                if (shell_active())
+                {
+                    shell_begin_modbus_switch();
+                }
+                break;
+            }
+            if (!shell_active())
+            {
+                break;
+            }
             size_t count = lwrb_read(&rx_rb, shellReadBuffer, sizeof(shellReadBuffer));
 
             size_t input_count = 0;
