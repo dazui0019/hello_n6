@@ -10,15 +10,15 @@ extern "C"
 {
 #endif
 
-    void log_init();
-    void log_register_shell_commands(void);
+void log_init();
+void log_stress_init(void);
 
-    /* 供输出适配层获取时间：异步使用提交时间，同步使用当前时间，单位 ms。 */
-    uint32_t log_get_output_timestamp_ms(void);
+/* 供输出适配层获取时间：异步使用提交时间，同步使用当前时间，单位 ms。 */
+uint32_t log_get_output_timestamp_ms(void);
 
-    int log_async_submit(uint8_t level, const char *tag, const char *file,
-                         const char *function, long line, const char *format, ...)
-        __attribute__((format(__printf__, 6, 7)));
+int log_async_submit(uint8_t level, const char *tag, const char *file,
+                        const char *function, long line, const char *format, ...)
+    __attribute__((format(__printf__, 6, 7)));
 
 /* 业务日志统一使用 Zephyr 风格接口子集，底层输出和运行时过滤沿用 EasyLogger。
  * 每个使用日志的 .c 文件在包含本头文件后注册模块，无需定义 LOG_TAG：

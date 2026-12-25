@@ -3,6 +3,15 @@
 
 #include <stdbool.h>
 #include <stddef.h>
+#include "lwshell.h"
+
+#define SHELL_CMD_EXPORT(cmd, func, help)               \
+    static const lwshell_cmd_t __shell_cmd_##cmd       \
+    __attribute__((used, section(".shell_cmd"), aligned(4))) = { \
+        .fn   = func,                                  \
+        .name = #cmd,                                  \
+        .desc = help,                                  \
+    }
 
 void shell_init();
 /* CH340 处于 Shell 模式且没有待处理的切换请求。 */

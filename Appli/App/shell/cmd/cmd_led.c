@@ -2,6 +2,7 @@
 #include "shell/cmd/cmd_led.h"
 #include "shell/port/shell_port.h"
 #include "work_queue.h"
+#include "shell.h"
 #include <string.h>
 
 typedef enum {
@@ -43,3 +44,5 @@ int32_t cmd_led(int32_t argc, char **argv)
     }
     return 0;
 }
+
+SHELL_CMD_EXPORT(led, cmd_led, "led [0|1] - toggle LED or set pin level");

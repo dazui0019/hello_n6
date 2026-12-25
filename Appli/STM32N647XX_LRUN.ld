@@ -87,6 +87,9 @@ SECTIONS
     *(.rodata)         /* .rodata sections (constants, strings, etc.) */
     *(.rodata*)        /* .rodata* sections (constants, strings, etc.) */
     . = ALIGN(4);
+    __shell_cmd_start = .;
+    KEEP(*(.shell_cmd))
+    __shell_cmd_end = .;
     __cbprintf_rodata_end = .;
   } >ROM
 

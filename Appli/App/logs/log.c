@@ -6,13 +6,12 @@
 #include "shell/port/shell_port.h"
 #include "cmsis_os2.h"
 #include "main.h"
+#include "shell.h"
 LOG_MODULE_REGISTER(ccu_log);
 
 #define LOG_LEVEL_USAGE "log level [assert|error|warn|info|debug|verbose]"
 #define LOG_TAG_USAGE "log tag [substring|off]"
 #define LOG_USAGE LOG_LEVEL_USAGE "\r\n       " LOG_TAG_USAGE
-
-void log_stress_register_shell_command(void);
 
 static int32_t log_level_command(int32_t argc, char **argv)
 {
@@ -91,11 +90,7 @@ static int32_t log_command(int32_t argc, char **argv)
     return argc == 1 ? 0 : -1;
 }
 
-void log_register_shell_commands(void)
-{
-    lwshell_register_cmd("log", log_command, LOG_USAGE);
-    log_stress_register_shell_command();
-}
+SHELL_CMD_EXPORT(log, log_command, LOG_USAGE);
 
 static osThreadId_t loggerTaskHandle;
 static osMessageQueueId_t logQueue;
@@ -225,4 +220,5 @@ void log_init()
     if (loggerTaskHandle == NULL) Error_Handler();
 
     elog_start();
+    log_stress_init();
 }

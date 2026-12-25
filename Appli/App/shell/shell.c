@@ -13,6 +13,9 @@
 #include <stdatomic.h>
 #include <string.h>
 
+extern const lwshell_cmd_t __shell_cmd_start[];
+extern const lwshell_cmd_t __shell_cmd_end[];
+
 static const char shell_prompt[] = "shell:~$ ";
 static const lwshell_t *shell_instance;
 static bool terminal_mode = true;
@@ -90,6 +93,8 @@ static int32_t shell_cmd_terminal(int32_t argc, char **argv)
     return 0;
 }
 
+SHELL_CMD_EXPORT(terminal, shell_cmd_terminal, "terminal on|off");
+
 /* 外部任务只通知 RX，避免和命令回显同时写 tx_rb。 */
 #define SHELL_REQUEST_MODBUS (1U << 0)
 
@@ -135,6 +140,8 @@ static int32_t shell_cmd_ch340(int32_t argc, char **argv)
     shell_begin_modbus_switch();
     return 0;
 }
+
+SHELL_CMD_EXPORT(ch340, shell_cmd_ch340, "ch340 modbus");
 
 /* 仅由 TX 任务调用。DMA 完成后才从队列移除数据。 */
 static void shell_enter_modbus(size_t remaining)
@@ -306,10 +313,10 @@ void shell_init()
         return;
     }
 
-    lwshell_register_cmd("led", cmd_led, "led [0|1] - toggle LED or set pin level");
-    lwshell_register_cmd("terminal", shell_cmd_terminal, "terminal on|off");
-    lwshell_register_cmd("ch340", shell_cmd_ch340, "ch340 modbus");
-    log_register_shell_commands();
+    lwshell_register_static_cmds(
+        __shell_cmd_start,
+        __shell_cmd_end - __shell_cmd_start
+    );
 
     if (lwshell_set_output_fn(shell_output) != lwshellOK) {
         return;

@@ -1,9 +1,9 @@
 #include "log.h"
 #include <string.h>
 #include "FreeRTOS.h"
-#include "cmsis_os2.h"
-#include "lwshell.h"
+#include "cmsis_os.h"
 #include "shell/port/shell_port.h"
+#include "shell.h"
 #include "EventRecorder.h"
 
 LOG_MODULE_REGISTER(logstress);
@@ -129,7 +129,9 @@ static int32_t log_stress_command(int32_t argc, char **argv)
     return 0;
 }
 
-void log_stress_register_shell_command(void)
+SHELL_CMD_EXPORT(logstress, log_stress_command, LOG_STRESS_USAGE);
+
+void log_stress_init(void)
 {
     if (logStressEvents == NULL)
     {
@@ -139,5 +141,4 @@ void log_stress_register_shell_command(void)
     {
         logStressTaskHandle = osThreadNew(log_stress_task, NULL, &logStressTaskAttributes);
     }
-    lwshell_register_cmd("logstress", log_stress_command, LOG_STRESS_USAGE);
 }
