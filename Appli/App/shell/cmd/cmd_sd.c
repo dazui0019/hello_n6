@@ -3,7 +3,7 @@
 #include "shell/port/shell_port.h"
 #include "work_queue.h"
 #include <errno.h>
-#include <stdio.h>
+#include "printf.h"
 #include <stdlib.h>
 #include <string.h>
 
