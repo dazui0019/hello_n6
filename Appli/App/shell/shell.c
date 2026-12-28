@@ -5,6 +5,8 @@
 #include "lwrb/lwrb.h"
 #include "port/shell_port.h"
 #include "cmsis_os.h"
+#include "FreeRTOS.h"
+#include "task.h"
 #include "shell/cmd/shell_cmd.h"
 #include "shell_log_buffer.h"
 #include "ch340.h"
@@ -295,8 +297,15 @@ static void shell_output(const char *str, lwshell_t *shell)
 
 bool shell_log_submit(const void *log, size_t size)
 {
-    if (shellRxSemaphore == NULL || !shell_active() ||
-        !shell_log_buffer_write(log, size)) {
+    if (shellRxSemaphore == NULL || !shell_active()) {
+        return false;
+    }
+
+    /* 日志任务和异步命令共用单写者缓冲区，记录头和正文必须连续写入。 */
+    vTaskSuspendAll();
+    bool queued = shell_log_buffer_write(log, size);
+    (void)xTaskResumeAll();
+    if (!queued) {
         return false;
     }
 
