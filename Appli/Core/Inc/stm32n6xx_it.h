@@ -60,6 +60,7 @@ void GPDMA1_Channel3_IRQHandler(void);
 void TIM18_IRQHandler(void);
 void USART1_IRQHandler(void);
 void USART3_IRQHandler(void);
+void SDMMC1_IRQHandler(void);
 /* USER CODE BEGIN EFP */
 
 /* USER CODE END EFP */
