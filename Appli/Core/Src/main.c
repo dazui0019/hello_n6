@@ -19,6 +19,7 @@
 /* Includes ------------------------------------------------------------------*/
 #include "main.h"
 #include "app_freertos.h"
+#include "app_filex.h"
 #include "gpdma.h"
 #include "i2c.h"
 #include "sdmmc.h"
@@ -121,6 +122,7 @@ int main(void)
   MX_TIM5_Init();
   MX_I2C4_Init();
   MX_SDMMC1_SD_Init();
+  MX_FileX_Init();
   SystemIsolation_Config();
   /* USER CODE BEGIN 2 */
   DTCM_Init();
