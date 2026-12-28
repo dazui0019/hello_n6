@@ -43,6 +43,11 @@ const static osThreadAttr_t shellTxTask_attributes = {
   .priority = (osPriority_t) osPriorityNormal,
 };
 
+const lwshell_t *shell_get_instance(void)
+{
+    return shell_instance;
+}
+
 bool shell_active(void)
 {
     return !atomic_load(&switch_pending) && ch340_get_mode() == CH340_MODE_SHELL;

@@ -14,6 +14,8 @@
     }
 
 void shell_init();
+/* 命令回调中可读取当前 Shell 的命令表。 */
+const lwshell_t *shell_get_instance(void);
 /* CH340 处于 Shell 模式且没有待处理的切换请求。 */
 bool shell_active(void);
 /* 请求 Shell 排空 TX 后切换到 Modbus，返回 true 表示请求已受理。 */

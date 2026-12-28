@@ -41,7 +41,7 @@
  * copy & replace here settings you want to change values
  */
 
-#define LWSHELL_CFG_USE_LIST_CMD 1
+#define LWSHELL_CFG_USE_LIST_CMD 0 /* 使用 cmd_listcmd.c 中的 listcmd */
 
 #define LWSHELL_CFG_USE_STATIC_COMMANDS   1 /* 静态注册 */
 #define LWSHELL_CFG_USE_DYNAMIC_COMMANDS  1
