@@ -132,32 +132,22 @@ extern __IO UINT sd_tx_cplt;
 /* Define how to notify about Read completion operation */
 /* USER CODE BEGIN FX_STM32_SD_READ_CPLT_NOTIFY */
 
-#define FX_STM32_SD_READ_CPLT_NOTIFY()     do { \
-                                              UINT start = HAL_GetTick(); \
-                                              while (HAL_GetTick() - start < FX_STM32_SD_DEFAULT_TIMEOUT) \
-                                              {\
-                                                if (sd_rx_cplt == 1) \
-                                                  break;\
-                                              }\
-                                              if (sd_rx_cplt == 0) \
-                                                return FX_IO_ERROR; \
-                                           } while(0)
+#define FX_STM32_SD_READ_CPLT_NOTIFY() do { \
+    if (fx_stm32_sd_wait() != FX_SUCCESS) { \
+        return FX_IO_ERROR; \
+    } \
+} while (0)
 
 /* USER CODE END FX_STM32_SD_READ_CPLT_NOTIFY */
 
 /* Define how to notify about write completion operation */
 /* USER CODE BEGIN FX_STM32_SD_WRITE_CPLT_NOTIFY */
 
-#define FX_STM32_SD_WRITE_CPLT_NOTIFY()      do { \
-                                              UINT start = HAL_GetTick(); \
-                                              while (HAL_GetTick() - start < FX_STM32_SD_DEFAULT_TIMEOUT) \
-                                              {\
-                                                if (sd_tx_cplt == 1) \
-                                                  break;\
-                                              }\
-                                              if (sd_tx_cplt == 0) \
-                                                return FX_IO_ERROR;\
-                                           } while(0)
+#define FX_STM32_SD_WRITE_CPLT_NOTIFY() do { \
+    if (fx_stm32_sd_wait() != FX_SUCCESS) { \
+        return FX_IO_ERROR; \
+    } \
+} while (0)
 
 /* USER CODE END FX_STM32_SD_WRITE_CPLT_NOTIFY */
 
@@ -195,6 +185,7 @@ INT fx_stm32_sd_write_blocks(UINT instance, UINT *buffer, UINT start_block, UINT
 VOID fx_stm32_sd_driver(FX_MEDIA *media_ptr);
 
 /* USER CODE BEGIN EFP */
+UINT fx_stm32_sd_wait(void);
 
 /* USER CODE END EFP */
 

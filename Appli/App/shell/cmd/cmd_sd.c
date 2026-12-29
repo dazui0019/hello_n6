@@ -77,13 +77,6 @@ static void sd_read(uint32_t sector)
     sd_print_block();
 }
 
-/* CubeMX 的等待宏超时时直接 return FX_IO_ERROR。 */
-static UINT sd_fx_wait_read(void)
-{
-    FX_STM32_SD_READ_CPLT_NOTIFY();
-    return FX_SUCCESS;
-}
-
 static void sd_fx_read(uint32_t sector)
 {
     if (sector >= hsd1.SdCard.LogBlockNbr) {
@@ -98,10 +91,9 @@ static void sd_fx_read(uint32_t sector)
         return;
     }
 
-    UINT result = sd_fx_wait_read();
-    if (result != FX_SUCCESS || hsd1.ErrorCode != HAL_SD_ERROR_NONE) {
+    UINT result = fx_stm32_sd_wait();
+    if (result != FX_SUCCESS) {
         uint32_t error = hsd1.ErrorCode;
-        HAL_SD_Abort(&hsd1);
         snprintf(line, sizeof(line), "DMA read failed, wait=%u, error=0x%08lX\r\n",
                  result, (unsigned long)error);
         sd_output(line);

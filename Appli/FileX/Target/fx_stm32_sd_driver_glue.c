@@ -17,6 +17,29 @@ extern void MX_SDMMC1_SD_Init(void);
 #endif
 
 /* USER CODE BEGIN  0 */
+#include "cmsis_os.h"
+
+/* SDMMC1 读写串行执行，共用一个完成信号量。 */
+static osSemaphoreId_t sd_done;
+
+static INT sd_prepare_dma(void)
+{
+  if (sd_done == NULL) {
+    sd_done = osSemaphoreNew(1U, 0U, NULL);
+    return sd_done == NULL ? 1 : 0;
+  }
+
+  /* 在启动 DMA 前清掉旧通知，避免丢失本次提前到达的完成中断。 */
+  (void)osSemaphoreAcquire(sd_done, 0U);
+  return 0;
+}
+
+static void sd_notify(SD_HandleTypeDef *hsd)
+{
+  if (hsd == &hsd1 && sd_done != NULL) {
+    (void)osSemaphoreRelease(sd_done);
+  }
+}
 
 /* USER CODE END  0 */
 
@@ -112,6 +135,9 @@ INT fx_stm32_sd_read_blocks(UINT instance, UINT *buffer, UINT start_block, UINT 
   INT ret = 0;
 
   /* USER CODE BEGIN PRE_READ_BLOCKS */
+  if (sd_prepare_dma() != 0) {
+    return 1;
+  }
   /* USER CODE END PRE_READ_BLOCKS */
 
   sd_rx_cplt = 0;
@@ -141,6 +167,9 @@ INT fx_stm32_sd_write_blocks(UINT instance, UINT *buffer, UINT start_block, UINT
   INT ret = 0;
 
   /* USER CODE BEGIN PRE_WRITE_BLOCKS */
+  if (sd_prepare_dma() != 0) {
+    return 1;
+  }
   /* USER CODE END PRE_WRITE_BLOCKS */
 
   sd_tx_cplt = 0;
@@ -171,6 +200,7 @@ void HAL_SD_TxCpltCallback(SD_HandleTypeDef *hsd)
   sd_tx_cplt = 1;
 
 /* USER CODE BEGIN TX_COMPLETED_1 */
+  sd_notify(hsd);
 
 /* USER CODE END TX_COMPLETED_1 */
 
@@ -189,11 +219,29 @@ void HAL_SD_RxCpltCallback(SD_HandleTypeDef *hsd)
   sd_rx_cplt = 1;
 
 /* USER CODE BEGIN RX_COMPLETED_1 */
+  sd_notify(hsd);
 
 /* USER CODE END RX_COMPLETED_1 */
 
 }
 
 /* USER CODE BEGIN 1 */
+void HAL_SD_ErrorCallback(SD_HandleTypeDef *hsd)
+{
+  sd_notify(hsd);
+}
+
+UINT fx_stm32_sd_wait(void)
+{
+  uint32_t ticks = (uint32_t)(((uint64_t)FX_STM32_SD_DEFAULT_TIMEOUT * osKernelGetTickFreq() + 999U) / 1000U);
+  if (osSemaphoreAcquire(sd_done, ticks) != osOK) {
+    if (HAL_SD_Abort(&hsd1) != HAL_OK) {
+      hsd1.Instance->IDMACTRL = SDMMC_DISABLE_IDMA;
+    }
+    hsd1.ErrorCode |= HAL_SD_ERROR_TIMEOUT;
+    return FX_IO_ERROR;
+  }
+  return hsd1.ErrorCode == HAL_SD_ERROR_NONE ? FX_SUCCESS : FX_IO_ERROR;
+}
 
 /* USER CODE END 1 */
