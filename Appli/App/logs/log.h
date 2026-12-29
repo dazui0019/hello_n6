@@ -84,11 +84,12 @@ int log_async_submit(uint8_t level, const char *tag, const char *file,
     } while (0)
 
 /* 在调用处由 EasyLogger 格式化，不经过异步日志队列。 */
-#define LOG_SYNC_E(...) CCU_LOG_MODULE_WRITE(LOG_LEVEL_ERR, elog_e, __VA_ARGS__)
-#define LOG_SYNC_W(...) CCU_LOG_MODULE_WRITE(LOG_LEVEL_WRN, elog_w, __VA_ARGS__)
-#define LOG_SYNC_I(...) CCU_LOG_MODULE_WRITE(LOG_LEVEL_INF, elog_i, __VA_ARGS__)
-#define LOG_SYNC_D(...) CCU_LOG_MODULE_WRITE(LOG_LEVEL_DBG, elog_d, __VA_ARGS__)
-#define LOG_SYNC_V(...) CCU_LOG_MODULE_WRITE(LOG_LEVEL_VRB, elog_v, __VA_ARGS__)
+#define LOG_SYNC_E(...)   CCU_LOG_MODULE_WRITE(LOG_LEVEL_ERR, elog_e, __VA_ARGS__)
+#define LOG_SYNC_W(...)   CCU_LOG_MODULE_WRITE(LOG_LEVEL_WRN, elog_w, __VA_ARGS__)
+#define LOG_SYNC_I(...)   CCU_LOG_MODULE_WRITE(LOG_LEVEL_INF, elog_i, __VA_ARGS__)
+#define LOG_SYNC_D(...)   CCU_LOG_MODULE_WRITE(LOG_LEVEL_DBG, elog_d, __VA_ARGS__)
+#define LOG_SYNC_V(...)   CCU_LOG_MODULE_WRITE(LOG_LEVEL_VRB, elog_v, __VA_ARGS__)
+#define LOG_SYNC_RAW(...) elog_raw(__VA_ARGS__)
 
 /* 异步格式化的每条日志长度由 LOG_ASYNC_PACKAGE_SIZE 控制 */
 #define LOG_ASYNC_E(...) CCU_LOG_ASYNC_WRITE(LOG_LEVEL_ERR, __VA_ARGS__)
@@ -97,7 +98,6 @@ int log_async_submit(uint8_t level, const char *tag, const char *file,
 #define LOG_ASYNC_D(...) CCU_LOG_ASYNC_WRITE(LOG_LEVEL_DBG, __VA_ARGS__)
 #define LOG_ASYNC_V(...) CCU_LOG_ASYNC_WRITE(LOG_LEVEL_VRB, __VA_ARGS__)
 
-/* 通用接口：只切换输出路径，模块等级过滤仍然有效。 */
 #if LOG_USE_ASYNC
 #define LOG_E(...) LOG_ASYNC_E(__VA_ARGS__)
 #define LOG_W(...) LOG_ASYNC_W(__VA_ARGS__)
@@ -105,11 +105,12 @@ int log_async_submit(uint8_t level, const char *tag, const char *file,
 #define LOG_D(...) LOG_ASYNC_D(__VA_ARGS__)
 #define LOG_V(...) LOG_ASYNC_V(__VA_ARGS__)
 #else
-#define LOG_E(...) LOG_SYNC_E(__VA_ARGS__)
-#define LOG_W(...) LOG_SYNC_W(__VA_ARGS__)
-#define LOG_I(...) LOG_SYNC_I(__VA_ARGS__)
-#define LOG_D(...) LOG_SYNC_D(__VA_ARGS__)
-#define LOG_V(...) LOG_SYNC_V(__VA_ARGS__)
+#define LOG_E(...)   LOG_SYNC_E(__VA_ARGS__)
+#define LOG_W(...)   LOG_SYNC_W(__VA_ARGS__)
+#define LOG_I(...)   LOG_SYNC_I(__VA_ARGS__)
+#define LOG_D(...)   LOG_SYNC_D(__VA_ARGS__)
+#define LOG_V(...)   LOG_SYNC_V(__VA_ARGS__)
+#define LOG_RAW(...) LOG_SYNC_RAW(__VA_ARGS__)
 #endif
 
 #ifdef __cplusplus
