@@ -5,7 +5,8 @@
 #include <string.h>
 
 #define WORK_QUEUE_DEPTH 8U
-#define WORK_QUEUE_STACK_SIZE 1024U
+/* FileX 目录遍历会嵌套调用扇区读取和 SD 驱动。 */
+#define WORK_QUEUE_STACK_SIZE 3072U
 
 typedef struct {
     work_queue_handler_t handler;

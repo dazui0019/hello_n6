@@ -17,7 +17,7 @@ typedef struct {
     uint32_t count;
 } SdRequest;
 
-/* 仅由串行工作队列使用，避免占用 worker 的 1 KiB 栈。 */
+/* 仅由串行工作队列使用，避免占用 worker 栈。 */
 _Alignas(4) static uint8_t block[512] __NON_CACHEABLE;  /* sdmmc idma要求4字节对齐 */
 /* 每行 4 位偏移、冒号、16 组空格和十六进制字节、CRLF。 */
 static char line[32 * (5 + 16 * 3 + 2)];
