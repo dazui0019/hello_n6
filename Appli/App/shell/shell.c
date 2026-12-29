@@ -31,7 +31,7 @@ static lwrb_t rx_rb;
 static osThreadId_t shellRcvTaskHandle;
 const static osThreadAttr_t shellRcvTask_attributes = {
   .name = "shellRcvTask",
-  .stack_size = 128 * 4,
+  .stack_size = 2048U,  /* Command callbacks and snprintf run on this stack. */
   .priority = (osPriority_t) osPriorityNormal,
 };
 
