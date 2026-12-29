@@ -8,11 +8,12 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define SD_USAGE "sd info | sd state | sd read <sector> | sd fxread <sector>"
+#define SD_USAGE "sd info | sd state | sd read <sector> | sd fxread <sector> | sd stress <sector> <count> | sd stress stop"
 
 typedef struct {
-    enum { SD_INFO, SD_STATE, SD_READ, SD_FXREAD } action;
+    enum { SD_INFO, SD_STATE, SD_READ, SD_FXREAD, SD_STRESS, SD_STOP } action;
     uint32_t sector;
+    uint32_t count;
 } SdRequest;
 
 /* 仅由串行工作队列使用，避免占用 worker 的 1 KiB 栈。 */
@@ -77,18 +78,18 @@ static void sd_read(uint32_t sector)
     sd_print_block();
 }
 
-static void sd_fx_read(uint32_t sector)
+static bool sd_fx_read_block(uint32_t sector)
 {
     if (sector >= hsd1.SdCard.LogBlockNbr) {
         sd_output("Sector out of range\r\n");
-        return;
+        return false;
     }
 
     if (fx_stm32_sd_read_blocks(FX_STM32_SD_INSTANCE, (UINT *)block, sector, 1U) != 0) {
         snprintf(line, sizeof(line), "DMA start failed, error=0x%08lX\r\n",
                  (unsigned long)hsd1.ErrorCode);
         sd_output(line);
-        return;
+        return false;
     }
 
     UINT result = fx_stm32_sd_wait();
@@ -97,9 +98,76 @@ static void sd_fx_read(uint32_t sector)
         snprintf(line, sizeof(line), "DMA read failed, wait=%u, error=0x%08lX\r\n",
                  result, (unsigned long)error);
         sd_output(line);
+        return false;
+    }
+    return true;
+}
+
+/* 状态只由串行 worker 访问。每批结束重新排队，允许其他命令和 stop 执行。 */
+static struct {
+    uint32_t sector;
+    uint32_t count;
+    uint32_t passed;
+    uint32_t start;
+    bool stop;
+    uint8_t reference[sizeof(block)];
+} stress;
+
+static void sd_stress_batch(const void *data, size_t size)
+{
+    (void)data;
+    (void)size;
+    const char *status = "stopped";
+    for (unsigned n = 0; n < 16 && !stress.stop; ++n) {
+        /* 若 DMA 没有覆盖整个缓冲区，未写入的字节一定不同于基准。 */
+        for (size_t i = 0; i < sizeof(block); ++i) {
+            block[i] = (uint8_t)~stress.reference[i];
+        }
+        if (!sd_fx_read_block(stress.sector)) {
+            status = "read failed";
+            break;
+        }
+        if (memcmp(block, stress.reference, sizeof(block)) != 0) {
+            status = "data mismatch";
+            break;
+        }
+        if (++stress.passed == stress.count) {
+            status = "passed";
+            break;
+        }
+        if (n == 15) {
+            if (work_queue_submit(sd_stress_batch, NULL, 0)) {
+                return;
+            }
+            status = "queue full";
+        }
+    }
+
+    uint32_t elapsed = HAL_GetTick() - stress.start;
+    snprintf(line, sizeof(line), "SD stress %s: sector=%lu, verified=%lu/%lu, elapsed=%lu ms\r\n",
+             status, (unsigned long)stress.sector, (unsigned long)stress.passed,
+             (unsigned long)stress.count, (unsigned long)elapsed);
+    sd_output(line);
+    stress.count = 0;
+}
+
+static void sd_stress_start(uint32_t sector, uint32_t count)
+{
+    if (stress.count != 0) {
+        sd_output("SD stress already running\r\n");
         return;
     }
-    sd_print_block();
+    if (!sd_fx_read_block(sector)) {
+        return;
+    }
+    memcpy(stress.reference, block, sizeof(block));
+    stress.sector = sector;
+    stress.count = count;
+    stress.passed = 0;
+    stress.stop = false;
+    sd_output("SD stress started, use 'sd stress stop' to stop\r\n");
+    stress.start = HAL_GetTick();
+    sd_stress_batch(NULL, 0);
 }
 
 static void sd_print_block(void)
@@ -139,9 +207,33 @@ static void sd_work_handler(const void *data, size_t size)
         break;
     case SD_FXREAD:
         memset(block, 0xAA, sizeof(block));
-        sd_fx_read(req.sector);
+        if (sd_fx_read_block(req.sector)) {
+            sd_print_block();
+        }
+        break;
+    case SD_STRESS:
+        sd_stress_start(req.sector, req.count);
+        break;
+    case SD_STOP:
+        if (stress.count != 0) {
+            stress.stop = true;
+        } else {
+            sd_output("SD stress not running\r\n");
+        }
         break;
     }
+}
+
+static bool sd_parse_uint(const char *text, uint32_t *value)
+{
+    char *end;
+    errno = 0;
+    unsigned long number = strtoul(text, &end, 10);
+    if (text[0] < '0' || text[0] > '9' || *end || errno == ERANGE || number > UINT32_MAX) {
+        return false;
+    }
+    *value = (uint32_t)number;
+    return true;
 }
 
 static int32_t cmd_sd(int32_t argc, char **argv)
@@ -152,16 +244,20 @@ static int32_t cmd_sd(int32_t argc, char **argv)
     } else if (argc == 2 && strcmp(argv[1], "state") == 0) {
         req.action = SD_STATE;
     } else if (argc == 3 && (strcmp(argv[1], "read") == 0 || strcmp(argv[1], "fxread") == 0)) {
-        char *end;
-        errno = 0;
-        unsigned long sector = strtoul(argv[2], &end, 10);
-        if (argv[2][0] < '0' || argv[2][0] > '9' || *end || errno == ERANGE ||
-            sector > UINT32_MAX) {
+        if (!sd_parse_uint(argv[2], &req.sector)) {
             shell_port_write_str("Invalid sector\r\n");
             return -1;
         }
         req.action = strcmp(argv[1], "fxread") == 0 ? SD_FXREAD : SD_READ;
-        req.sector = sector;
+    } else if (argc == 3 && strcmp(argv[1], "stress") == 0 && strcmp(argv[2], "stop") == 0) {
+        req.action = SD_STOP;
+    } else if (argc == 4 && strcmp(argv[1], "stress") == 0) {
+        if (!sd_parse_uint(argv[2], &req.sector) || !sd_parse_uint(argv[3], &req.count) ||
+            req.count == 0) {
+            shell_port_write_str("Expected sd stress <sector> <positive count>\r\n");
+            return -1;
+        }
+        req.action = SD_STRESS;
     } else {
         shell_port_write_str(SD_USAGE "\r\n");
         return -1;
