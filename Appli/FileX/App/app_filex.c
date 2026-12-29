@@ -44,6 +44,8 @@
 /* Private variables ---------------------------------------------------------*/
 
 /* USER CODE BEGIN PV */
+static FX_MEDIA sd_media;
+static __ALIGNED(32) UCHAR sd_buffer[4096];
 
 /* USER CODE END PV */
 
@@ -75,5 +77,26 @@ UINT MX_FileX_Init(void)
 }
 
 /* USER CODE BEGIN 1 */
+UINT fs_mount(void)
+{
+    if (sd_media.fx_media_id == FX_MEDIA_ID)
+    {
+        return FX_SUCCESS;
+    }
+
+    return fx_media_open(
+        &sd_media,
+        "SD_CARD",
+        fx_stm32_sd_driver,
+        FX_NULL,
+        sd_buffer,
+        sizeof(sd_buffer)
+    );
+}
+
+FX_MEDIA *fs_get_media(void)
+{
+    return sd_media.fx_media_id == FX_MEDIA_ID ? &sd_media : FX_NULL;
+}
 
 /* USER CODE END 1 */

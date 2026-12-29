@@ -53,6 +53,9 @@ extern "C" {
 UINT MX_FileX_Init(void);
 
 /* USER CODE BEGIN EFP */
+UINT fs_mount(void);
+/* Returns FX_NULL until the SD card is mounted. */
+FX_MEDIA *fs_get_media(void);
 
 /* USER CODE END EFP */
 
