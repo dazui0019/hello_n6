@@ -1,4 +1,5 @@
 #include "sdmmc.h"
+#include "fx_stm32_sd_driver.h"
 #include "shell.h"
 #include "shell/port/shell_port.h"
 #include "work_queue.h"
@@ -7,15 +8,15 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define SD_USAGE "sd info | sd state | sd read <sector>"
+#define SD_USAGE "sd info | sd state | sd read <sector> | sd fxread <sector>"
 
 typedef struct {
-    enum { SD_INFO, SD_STATE, SD_READ } action;
+    enum { SD_INFO, SD_STATE, SD_READ, SD_FXREAD } action;
     uint32_t sector;
 } SdRequest;
 
 /* 仅由串行工作队列使用，避免占用 worker 的 1 KiB 栈。 */
-static uint8_t block[512];
+_Alignas(4) static uint8_t block[512] __NON_CACHEABLE;  /* sdmmc idma要求4字节对齐 */
 /* 每行 4 位偏移、冒号、16 组空格和十六进制字节、CRLF。 */
 static char line[32 * (5 + 16 * 3 + 2)];
 
@@ -57,6 +58,8 @@ static void sd_state(void)
     sd_output(line);
 }
 
+static void sd_print_block(void);
+
 static void sd_read(uint32_t sector)
 {
     if (sector >= hsd1.SdCard.LogBlockNbr) {
@@ -71,7 +74,44 @@ static void sd_read(uint32_t sector)
         sd_output(line);
         return;
     }
+    sd_print_block();
+}
 
+/* CubeMX 的等待宏超时时直接 return FX_IO_ERROR。 */
+static UINT sd_fx_wait_read(void)
+{
+    FX_STM32_SD_READ_CPLT_NOTIFY();
+    return FX_SUCCESS;
+}
+
+static void sd_fx_read(uint32_t sector)
+{
+    if (sector >= hsd1.SdCard.LogBlockNbr) {
+        sd_output("Sector out of range\r\n");
+        return;
+    }
+
+    if (fx_stm32_sd_read_blocks(FX_STM32_SD_INSTANCE, (UINT *)block, sector, 1U) != 0) {
+        snprintf(line, sizeof(line), "DMA start failed, error=0x%08lX\r\n",
+                 (unsigned long)hsd1.ErrorCode);
+        sd_output(line);
+        return;
+    }
+
+    UINT result = sd_fx_wait_read();
+    if (result != FX_SUCCESS || hsd1.ErrorCode != HAL_SD_ERROR_NONE) {
+        uint32_t error = hsd1.ErrorCode;
+        HAL_SD_Abort(&hsd1);
+        snprintf(line, sizeof(line), "DMA read failed, wait=%u, error=0x%08lX\r\n",
+                 result, (unsigned long)error);
+        sd_output(line);
+        return;
+    }
+    sd_print_block();
+}
+
+static void sd_print_block(void)
+{
     static const char hex[] = "0123456789ABCDEF";
     size_t len = 0;
     for (unsigned i = 0; i < sizeof(block); i += 16) {
@@ -105,6 +145,10 @@ static void sd_work_handler(const void *data, size_t size)
     case SD_READ:
         sd_read(req.sector);
         break;
+    case SD_FXREAD:
+        memset(block, 0xAA, sizeof(block));
+        sd_fx_read(req.sector);
+        break;
     }
 }
 
@@ -115,7 +159,7 @@ static int32_t cmd_sd(int32_t argc, char **argv)
         req.action = SD_INFO;
     } else if (argc == 2 && strcmp(argv[1], "state") == 0) {
         req.action = SD_STATE;
-    } else if (argc == 3 && strcmp(argv[1], "read") == 0) {
+    } else if (argc == 3 && (strcmp(argv[1], "read") == 0 || strcmp(argv[1], "fxread") == 0)) {
         char *end;
         errno = 0;
         unsigned long sector = strtoul(argv[2], &end, 10);
@@ -124,7 +168,7 @@ static int32_t cmd_sd(int32_t argc, char **argv)
             shell_port_write_str("Invalid sector\r\n");
             return -1;
         }
-        req.action = SD_READ;
+        req.action = strcmp(argv[1], "fxread") == 0 ? SD_FXREAD : SD_READ;
         req.sector = sector;
     } else {
         shell_port_write_str(SD_USAGE "\r\n");
