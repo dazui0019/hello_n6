@@ -8,11 +8,11 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define SD_USAGE "sd info | sd state | sd read <sector> | sd fxread <sector> | " \
-                 "sd stress <sector> <count> | sd pollstress <sector> <count> | sd stress stop"
+#define SD_USAGE "sd info | sd state | sd read <poll|dma> <sector> | " \
+                 "sd stress <poll|dma> <sector> <count> | sd stress stop"
 
 typedef struct {
-    enum { SD_INFO, SD_STATE, SD_READ, SD_FXREAD, SD_STRESS, SD_POLLSTRESS, SD_STOP } action;
+    enum { SD_INFO, SD_STATE, SD_READ_POLL, SD_READ_DMA, SD_STRESS_POLL, SD_STRESS_DMA, SD_STOP } action;
     uint32_t sector;
     uint32_t count;
 } SdRequest;
@@ -207,21 +207,21 @@ static void sd_work_handler(const void *data, size_t size)
     case SD_STATE:
         sd_state();
         break;
-    case SD_READ:
+    case SD_READ_POLL:
         if (sd_read_block(req.sector)) {
             sd_print_block();
         }
         break;
-    case SD_FXREAD:
+    case SD_READ_DMA:
         memset(block, 0xAA, sizeof(block));
         if (sd_fx_read_block(req.sector)) {
             sd_print_block();
         }
         break;
-    case SD_STRESS:
+    case SD_STRESS_DMA:
         sd_stress_start(req.sector, req.count, sd_fx_read_block);
         break;
-    case SD_POLLSTRESS:
+    case SD_STRESS_POLL:
         sd_stress_start(req.sector, req.count, sd_read_block);
         break;
     case SD_STOP:
@@ -253,22 +253,28 @@ static int32_t cmd_sd(int32_t argc, char **argv)
         req.action = SD_INFO;
     } else if (argc == 2 && strcmp(argv[1], "state") == 0) {
         req.action = SD_STATE;
-    } else if (argc == 3 && (strcmp(argv[1], "read") == 0 || strcmp(argv[1], "fxread") == 0)) {
-        if (!sd_parse_uint(argv[2], &req.sector)) {
+    } else if (argc == 3 && strcmp(argv[1], "stress") == 0 && strcmp(argv[2], "stop") == 0) {
+        req.action = SD_STOP;
+    } else if ((argc == 4 && strcmp(argv[1], "read") == 0) ||
+               (argc == 5 && strcmp(argv[1], "stress") == 0)) {
+        bool dma = strcmp(argv[2], "dma") == 0;
+        if (!dma && strcmp(argv[2], "poll") != 0) {
+            shell_port_write_str("Expected poll or dma\r\n");
+            return -1;
+        }
+        if (!sd_parse_uint(argv[3], &req.sector)) {
             shell_port_write_str("Invalid sector\r\n");
             return -1;
         }
-        req.action = strcmp(argv[1], "fxread") == 0 ? SD_FXREAD : SD_READ;
-    } else if (argc == 3 && (strcmp(argv[1], "stress") == 0 || strcmp(argv[1], "pollstress") == 0)
-               && strcmp(argv[2], "stop") == 0) {
-        req.action = SD_STOP;
-    } else if (argc == 4 && (strcmp(argv[1], "stress") == 0 || strcmp(argv[1], "pollstress") == 0)) {
-        if (!sd_parse_uint(argv[2], &req.sector) || !sd_parse_uint(argv[3], &req.count) ||
-            req.count == 0) {
-            shell_port_write_str("Expected <sector> <positive count>\r\n");
-            return -1;
+        if (argc == 4) {
+            req.action = dma ? SD_READ_DMA : SD_READ_POLL;
+        } else {
+            if (!sd_parse_uint(argv[4], &req.count) || req.count == 0) {
+                shell_port_write_str("Expected a positive count\r\n");
+                return -1;
+            }
+            req.action = dma ? SD_STRESS_DMA : SD_STRESS_POLL;
         }
-        req.action = strcmp(argv[1], "pollstress") == 0 ? SD_POLLSTRESS : SD_STRESS;
     } else {
         shell_port_write_str(SD_USAGE "\r\n");
         return -1;
