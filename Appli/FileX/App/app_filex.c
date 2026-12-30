@@ -79,24 +79,24 @@ UINT MX_FileX_Init(void)
 /* USER CODE BEGIN 1 */
 UINT fs_mount(void)
 {
-    if (sd_media.fx_media_id == FX_MEDIA_ID)
-    {
-        return FX_SUCCESS;
-    }
+  if (sd_media.fx_media_id == FX_MEDIA_ID)
+  {
+    return FX_SUCCESS;
+  }
 
-    return fx_media_open(
-        &sd_media,
-        "SD_CARD",
-        fx_stm32_sd_driver,
-        FX_NULL,
-        sd_buffer,
-        sizeof(sd_buffer)
-    );
+  return fx_media_open(
+    &sd_media,
+    "SD_CARD",
+    fx_stm32_sd_driver,
+    FX_NULL,
+    sd_buffer,
+    sizeof(sd_buffer)
+  );
 }
 
 FX_MEDIA *fs_get_media(void)
 {
-    return sd_media.fx_media_id == FX_MEDIA_ID ? &sd_media : FX_NULL;
+  return sd_media.fx_media_id == FX_MEDIA_ID ? &sd_media : FX_NULL;
 }
 
 /* USER CODE END 1 */
