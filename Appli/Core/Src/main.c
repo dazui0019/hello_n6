@@ -22,6 +22,7 @@
 #include "app_filex.h"
 #include "gpdma.h"
 #include "i2c.h"
+#include "rtc.h"
 #include "sdmmc.h"
 #include "tim.h"
 #include "usart.h"
@@ -123,6 +124,7 @@ int main(void)
   MX_I2C4_Init();
   MX_SDMMC1_SD_Init();
   MX_FileX_Init();
+  MX_RTC_Init();
   SystemIsolation_Config();
   /* USER CODE BEGIN 2 */
   DTCM_Init();
@@ -176,6 +178,26 @@ int main(void)
   HAL_RIF_RISC_SetSlaveSecureAttributes(RIF_RISC_PERIPH_INDEX_SDMMC1 , RIF_ATTRIBUTE_SEC | RIF_ATTRIBUTE_PRIV);
 
   /* RIF-Aware IPs Config */
+  RTC_PrivilegeStateTypeDef privilegeState = {0};
+  RTC_SecureStateTypeDef secureState = {0};
+
+  privilegeState.rtcPrivilegeFull= RTC_PRIVILEGE_FULL_NO;
+  privilegeState.rtcPrivilegeFeatures= RTC_PRIVILEGE_FEATURE_NONE;
+  privilegeState.backupRegisterStartZone2= RTC_BKP_DR0;
+  privilegeState.backupRegisterStartZone3= RTC_BKP_DR0;
+  if (HAL_RTCEx_PrivilegeModeSet(&hrtc, &privilegeState) != HAL_OK)
+  {
+    Error_Handler();
+  }
+
+  secureState.rtcSecureFull= RTC_SECURE_FULL_YES;
+  secureState.rtcNonSecureFeatures= RTC_NONSECURE_FEATURE_NONE;
+  secureState.backupRegisterStartZone2= RTC_BKP_DR0;
+  secureState.backupRegisterStartZone3= RTC_BKP_DR0;
+  if (HAL_RTCEx_SecureModeSet(&hrtc, &secureState) != HAL_OK)
+  {
+    Error_Handler();
+  }
 
   /* set up PWR configuration */
   HAL_PWR_ConfigAttributes(PWR_ITEM_7,PWR_SEC_NPRIV);
