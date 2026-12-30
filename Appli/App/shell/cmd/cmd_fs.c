@@ -46,12 +46,12 @@ static UINT fs_ls(void)
     }
 
     CHAR *path;
-    UINT status = fx_directory_default_get(media, &path);
+    UINT status = fx_directory_default_get(media, &path);   /* pwd */
     if (status != FX_SUCCESS)
     {
         return status;
     }
-    if (!fs_print_entry(0, *path ? path : "/", true))
+    if (!fs_print_entry(0, *path ? path : "/", true))   /* 根目录的path指针是FX_NULL(0) */
     {
         return FX_BUFFER_ERROR;
     }
@@ -59,7 +59,8 @@ static UINT fs_ls(void)
     CHAR name[FX_MAX_LONG_NAME_LEN];
     UINT attr;
 
-    status = fx_directory_first_full_entry_find(
+    /* first_find 重置索引并获取第一个项目 */
+    status = fx_directory_first_full_entry_find(    /* 获取文件或目录信息(传递FX_NULL表示不需要这些信息) */
         media, name, &attr, FX_NULL,
         FX_NULL, FX_NULL, FX_NULL,
         FX_NULL, FX_NULL, FX_NULL
@@ -67,12 +68,14 @@ static UINT fs_ls(void)
 
     while (status == FX_SUCCESS)
     {
+        /* 排除不需要显示的项并打印 */
         if (!(attr & FX_VOLUME) && strcmp(name, ".") != 0 && strcmp(name, "..") != 0 &&
             !fs_print_entry(1, name, (attr & FX_DIRECTORY) != 0))
         {
             return FX_BUFFER_ERROR;
         }
 
+        /* next_find 循环读取 */
         status = fx_directory_next_full_entry_find(
             media, name, &attr, FX_NULL,
             FX_NULL, FX_NULL, FX_NULL,
