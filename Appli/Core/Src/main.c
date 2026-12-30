@@ -23,7 +23,6 @@
 #include "gpdma.h"
 #include "i2c.h"
 #include "rtc.h"
-#include "sdmmc.h"
 #include "tim.h"
 #include "usart.h"
 #include "gpio.h"
@@ -122,7 +121,6 @@ int main(void)
   MX_USART3_UART_Init();
   MX_TIM5_Init();
   MX_I2C4_Init();
-  MX_SDMMC1_SD_Init();
   MX_FileX_Init();
   MX_RTC_Init();
   SystemIsolation_Config();
