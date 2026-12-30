@@ -6,6 +6,7 @@
 #include <string.h>
 
 #define FS_USAGE "fs mount | fs ls | fs tree"
+#define FS_TREE_MAX_DEPTH 10U  /* 根目录为第 1 层 */
 
 typedef enum { FS_MOUNT, FS_LS, FS_TREE } FsAction;
 
@@ -86,6 +87,63 @@ static UINT fs_ls(void)
     return status == FX_NO_MORE_ENTRIES ? FX_SUCCESS : status;
 }
 
+/* 执行递归时, 共用路径和文件名, 每层只保留自己的遍历进度。 */
+static UINT fs_tree_walk(FX_MEDIA *media, CHAR *path, UINT depth)
+{
+    static CHAR name[FX_MAX_LONG_NAME_LEN]; /* 可以被覆盖 */
+    ULONG visited = 0;
+    UINT attr;
+
+    for (;;)
+    {
+        UINT status = fx_directory_default_set(media, path);
+        if (status != FX_SUCCESS)
+        {
+            return status;
+        }
+
+        /* FileX 共用遍历位置, 回到父目录后跳过已处理的目录项。 */
+        ULONG index = 0;
+        status = fx_directory_first_full_entry_find(media, name, &attr, FX_NULL,
+            FX_NULL, FX_NULL, FX_NULL, FX_NULL, FX_NULL, FX_NULL);
+        while (status == FX_SUCCESS)
+        {
+            if (++index > visited && !(attr & FX_VOLUME) &&
+                strcmp(name, ".") != 0 && strcmp(name, "..") != 0)
+            {
+                bool directory = (attr & FX_DIRECTORY) != 0;
+                if (!fs_print_entry(depth, name, directory))
+                {
+                    return FX_BUFFER_ERROR;
+                }
+                if (directory && depth < FS_TREE_MAX_DEPTH)
+                {
+                    size_t len = strlen(path);
+                    if (len + (depth > 1) + strlen(name) >= FX_MAXIMUM_PATH)
+                    {
+                        return FX_INVALID_PATH;
+                    }
+                    if (depth > 1)
+                    {
+                        path[len] = '/';
+                    }
+                    strcpy(path + len + (depth > 1), name);
+                    visited = index;
+                    status = fs_tree_walk(media, path, depth + 1);
+                    path[len] = '\0';
+                    break;
+                }
+            }
+            status = fx_directory_next_full_entry_find(media, name, &attr, FX_NULL,
+                FX_NULL, FX_NULL, FX_NULL, FX_NULL, FX_NULL, FX_NULL);
+        }
+        if (status != FX_SUCCESS)
+        {
+            return status == FX_NO_MORE_ENTRIES ? FX_SUCCESS : status;
+        }
+    }
+}
+
 static UINT fs_tree(void)
 {
     FX_MEDIA *media = fs_get_media();
@@ -94,77 +152,17 @@ static UINT fs_tree(void)
         return FX_MEDIA_NOT_OPEN;
     }
 
-    /* 串行 worker 使用，避免递归消耗任务栈。每层至少占一个字符和一个分隔符。 */
-    static ULONG visited[FX_MAXIMUM_PATH / 2 + 1];
-    static CHAR path[FX_MAXIMUM_PATH];
-    static CHAR name[FX_MAX_LONG_NAME_LEN];
-    UINT depth = 0;
-    UINT attr;
+    static CHAR path[FX_MAXIMUM_PATH];  /* 递归进入的子目录会追加在path后面 */
     strcpy(path, "/");
-    visited[0] = 0;
-    UINT status = fx_directory_default_set(media, path);
-    if (status == FX_SUCCESS && !fs_print_entry(0, "/", true))
+    if (!fs_print_entry(0, "/", true))
     {
         return FX_BUFFER_ERROR;
     }
-
-    while (status == FX_SUCCESS)
+    UINT status = fs_tree_walk(media, path, 1);
+    if (status != FX_SUCCESS)
     {
-        /* 切换目录会改变 FileX 的遍历位置，返回父目录时跳过已处理项。 */
-        status = fx_directory_first_full_entry_find(media, name, &attr, FX_NULL,
-            FX_NULL, FX_NULL, FX_NULL, FX_NULL, FX_NULL, FX_NULL);
-        ULONG index = 0;
-        while (status == FX_SUCCESS)
-        {
-            if (++index > visited[depth] && !(attr & FX_VOLUME) &&
-                strcmp(name, ".") != 0 && strcmp(name, "..") != 0)
-            {
-                bool directory = (attr & FX_DIRECTORY) != 0;
-                if (!fs_print_entry(depth + 1, name, directory))
-                {
-                    status = FX_BUFFER_ERROR;
-                    break;
-                }
-                if (directory)
-                {
-                    size_t len = strlen(path);
-                    if (len + (depth != 0) + strlen(name) >= sizeof(path))
-                    {
-                        status = FX_INVALID_PATH;
-                        break;
-                    }
-                    if (depth != 0)
-                    {
-                        path[len++] = '/';
-                    }
-                    strcpy(path + len, name);
-                    visited[depth] = index;
-                    visited[++depth] = 0;
-                    break;
-                }
-            }
-            status = fx_directory_next_full_entry_find(media, name, &attr, FX_NULL,
-                FX_NULL, FX_NULL, FX_NULL, FX_NULL, FX_NULL, FX_NULL);
-        }
-
-        if (status == FX_NO_MORE_ENTRIES)
-        {
-            if (depth == 0)
-            {
-                return FX_SUCCESS;
-            }
-            CHAR *slash = strrchr(path, '/');
-            slash[slash == path ? 1 : 0] = '\0';
-            --depth;
-        }
-        else if (status != FX_SUCCESS)
-        {
-            break;
-        }
-        status = fx_directory_default_set(media, path);
+        fx_directory_default_set(media, "/");
     }
-
-    fx_directory_default_set(media, "/");
     return status;
 }
 
