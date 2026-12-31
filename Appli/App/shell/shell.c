@@ -22,8 +22,8 @@ static const char shell_prompt[] = "shell:~$ ";
 static const lwshell_t *shell_instance;
 static bool terminal_mode = true;
 /* 累计自启动以来两个缓冲区丢弃的日志条数。 */
-static volatile uint32_t logRbDropCount;
-static volatile uint32_t txRbDropCount;
+static volatile uint32_t logRbDropCount;    /* shell接收缓冲区写入失败计数 */
+static volatile uint32_t txRbDropCount;     /* 发送缓冲区写入失败计数 */
 /* ch340 模式切换 */
 static atomic_bool switch_pending;  /* 触发模式切换后, 禁止新的TX数据写入(旧数据照常发送) */
 static uint32_t switch_start;
