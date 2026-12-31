@@ -1,4 +1,6 @@
 #include "log.h"
+#include <stdatomic.h>
+#include <stdlib.h>
 #include <string.h>
 #include "FreeRTOS.h"
 #include "cmsis_os.h"
@@ -9,15 +11,17 @@
 LOG_MODULE_REGISTER(logstress);
 
 #define LOG_STRESS_BATCH_SIZE 8U
-#define LOG_STRESS_INTERVAL_MS 25U
+#define LOG_STRESS_DEFAULT_MS 10U
 #define LOG_STRESS_SYNC (1U << 0)
 #define LOG_STRESS_ASYNC (1U << 1)
+#define LOG_STRESS_CHANGED (1U << 2)
 #define LOG_STRESS_MODES (LOG_STRESS_SYNC | LOG_STRESS_ASYNC)
 #define LOG_STRESS_STACK_SIZE 2048U
-#define LOG_STRESS_USAGE "logstress sync|async|off"
+#define LOG_STRESS_USAGE "logstress sync|async [interval_ms] | logstress off"
 #define LOG_STRESS_PAYLOAD "payload=0123456789ABCDEF0123456789ABCDEF"
 
 static osThreadId_t logStressTaskHandle;
+static atomic_uint intervalTicks;
 static osEventFlagsId_t logStressEvents;
 static StaticEventGroup_t logStressEventsControl;
 static StaticTask_t logStressTaskControl;
@@ -41,7 +45,6 @@ static const osThreadAttr_t logStressTaskAttributes = {
 static void log_stress_task(void *argument)
 {
     (void)argument;
-    const uint32_t interval_ticks = (osKernelGetTickFreq() * LOG_STRESS_INTERVAL_MS + 999U) / 1000U;
     unsigned int sequence = 0U;
     unsigned int rejected = 0U;
 
@@ -81,7 +84,9 @@ static void log_stress_task(void *argument)
                 osKernelRestoreLock(state);
             }
         }
-        osDelay(interval_ticks);
+        /* 修改间隔或停止时，立即结束当前等待。 */
+        osEventFlagsWait(logStressEvents, LOG_STRESS_CHANGED, osFlagsWaitAny,
+                         atomic_load(&intervalTicks));
     }
 }
 
@@ -89,12 +94,12 @@ static int32_t log_stress_command(int32_t argc, char **argv)
 {
     uint32_t mode;
     const char *reply;
-    if (argc == 2 && strcmp(argv[1], "sync") == 0)
+    if ((argc == 2 || argc == 3) && strcmp(argv[1], "sync") == 0)
     {
         mode = LOG_STRESS_SYNC;
         reply = "Log stress sync\r\n";
     }
-    else if (argc == 2 && strcmp(argv[1], "async") == 0)
+    else if ((argc == 2 || argc == 3) && strcmp(argv[1], "async") == 0)
     {
         mode = LOG_STRESS_ASYNC;
         reply = "Log stress async\r\n";
@@ -115,10 +120,24 @@ static int32_t log_stress_command(int32_t argc, char **argv)
         return -1;
     }
 
-    uint32_t flags = osEventFlagsClear(logStressEvents, LOG_STRESS_MODES);
-    if ((flags & osFlagsError) == 0U && mode != 0U)
+    unsigned long ms = LOG_STRESS_DEFAULT_MS;
+    if (argc == 3)
     {
-        flags = osEventFlagsSet(logStressEvents, mode);
+        char *end;
+        ms = strtoul(argv[2], &end, 10);
+        if (argv[2][0] < '0' || argv[2][0] > '9' || *end != '\0' || ms == 0 || ms >= osWaitForever)
+        {
+            shell_port_write_str("Expected a positive interval in ms\r\n");
+            return -1;
+        }
+    }
+
+    uint32_t flags = osEventFlagsClear(logStressEvents, LOG_STRESS_MODES);
+    if ((flags & osFlagsError) == 0U)
+    {
+        atomic_store(&intervalTicks, ((uint64_t)ms * osKernelGetTickFreq() + 999U) / 1000U);
+        if (flags & LOG_STRESS_MODES) mode |= LOG_STRESS_CHANGED;
+        if (mode != 0U) flags = osEventFlagsSet(logStressEvents, mode);
     }
     if ((flags & osFlagsError) != 0U)
     {
