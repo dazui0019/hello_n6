@@ -55,6 +55,10 @@
 /* USER CODE END 0 */
 
 /* External variables --------------------------------------------------------*/
+extern DMA_NodeTypeDef Node_GPDMA1_Channel4;
+extern DMA_QListTypeDef List_GPDMA1_Channel4;
+extern DMA_HandleTypeDef handle_GPDMA1_Channel4;
+extern SAI_HandleTypeDef hsai_BlockB1;
 extern SD_HandleTypeDef hsd1;
 extern DMA_HandleTypeDef handle_GPDMA1_Channel2;
 extern DMA_NodeTypeDef Node_GPDMA1_Channel0;
@@ -242,6 +246,20 @@ void GPDMA1_Channel3_IRQHandler(void)
 }
 
 /**
+  * @brief This function handles GPDMA1 Channel 4 global interrupt.
+  */
+void GPDMA1_Channel4_IRQHandler(void)
+{
+  /* USER CODE BEGIN GPDMA1_Channel4_IRQn 0 */
+
+  /* USER CODE END GPDMA1_Channel4_IRQn 0 */
+  HAL_DMA_IRQHandler(&handle_GPDMA1_Channel4);
+  /* USER CODE BEGIN GPDMA1_Channel4_IRQn 1 */
+
+  /* USER CODE END GPDMA1_Channel4_IRQn 1 */
+}
+
+/**
   * @brief This function handles TIM18 global interrupt.
   */
 void TIM18_IRQHandler(void)
@@ -253,6 +271,20 @@ void TIM18_IRQHandler(void)
   /* USER CODE BEGIN TIM18_IRQn 1 */
 
   /* USER CODE END TIM18_IRQn 1 */
+}
+
+/**
+  * @brief This function handles Serial Audio Interface 1 block B interrupt.
+  */
+void SAI1_B_IRQHandler(void)
+{
+  /* USER CODE BEGIN SAI1_B_IRQn 0 */
+
+  /* USER CODE END SAI1_B_IRQn 0 */
+  HAL_SAI_IRQHandler(&hsai_BlockB1);
+  /* USER CODE BEGIN SAI1_B_IRQn 1 */
+
+  /* USER CODE END SAI1_B_IRQn 1 */
 }
 
 /**
