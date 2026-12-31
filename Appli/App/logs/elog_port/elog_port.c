@@ -27,7 +27,7 @@
  */
 
 #include "elog.h"
-#include "log.h"
+#include "rtc.h"
 #include "printf.h"
 #include "main.h"
 #include "cmsis_os.h"
@@ -105,12 +105,20 @@ void elog_port_output_unlock(void) {
  * @return current time
  */
 const char *elog_port_get_time(void) {
-    /* EasyLogger 在 outputMutex 内调用；字符串转换仍留在输出阶段。 */
-    static char timeText[16];
-    uint32_t timestamp_ms = log_get_output_timestamp_ms();
-    snprintf(timeText, sizeof(timeText), "%lu.%03lu",
-             (unsigned long)(timestamp_ms / 1000U),
-             (unsigned long)(timestamp_ms % 1000U));
+    /* EasyLogger 在 outputMutex 内调用。 */
+    static char timeText[20];
+    RTC_TimeTypeDef time;
+    RTC_DateTypeDef date;
+
+    /* 先读时间，再读日期，解除 RTC 影子寄存器锁定。 */
+    if (HAL_RTC_GetTime(&hrtc, &time, RTC_FORMAT_BIN) != HAL_OK ||
+        HAL_RTC_GetDate(&hrtc, &date, RTC_FORMAT_BIN) != HAL_OK) {
+        return "0000-00-00 00:00:00";
+    }
+
+    snprintf(timeText, sizeof(timeText), "%04u-%02u-%02u %02u:%02u:%02u",
+             2000U + date.Year, date.Month, date.Date,
+             time.Hours, time.Minutes, time.Seconds);
     return timeText;
 }
 
