@@ -9,6 +9,8 @@
 bool shell_port_init(lwrb_t* rx_rb, lwrb_t* tx_rb, osSemaphoreId_t rx_notify_sem, osSemaphoreId_t tx_notify_sem);
 /* Returns true when the UART has finished sending the block. */
 bool shell_port_transmit(const uint8_t *data, uint16_t len);
+
+/* shell 命令的即时反馈使用下面的接口(只能在ShellRcv任务的上下文中调用) */
 bool shell_port_write_bytes(const char *data, size_t len);
 bool shell_port_write_str(const char *str);
 

@@ -21,6 +21,10 @@ extern const lwshell_cmd_t __shell_cmd_end[];
 static const char shell_prompt[] = "shell:~$ ";
 static const lwshell_t *shell_instance;
 static bool terminal_mode = true;
+/* 累计自启动以来两个缓冲区丢弃的日志条数。 */
+static volatile uint32_t logRbDropCount;
+static volatile uint32_t txRbDropCount;
+/* ch340 模式切换 */
 static atomic_bool switch_pending;  /* 触发模式切换后, 禁止新的TX数据写入(旧数据照常发送) */
 static uint32_t switch_start;
 
@@ -71,11 +75,36 @@ static void shell_print_input_line(void)
 
 static void shell_print_log(const char *log, size_t log_size)
 {
+    static const char clear_line[] = "\r\x1B[2K";
+    size_t required = log_size;
+
     if (terminal_mode)
     {
-        shell_port_write_str("\r\x1B[2K");
+        required += sizeof(clear_line) - 1U;
+        required += sizeof(shell_prompt) - 1U;
+
+        if (shell_instance != NULL)
+        {
+            required += shell_instance->buff_ptr;
+        }
     }
-    shell_port_write_bytes(log, log_size);
+
+    if (lwrb_get_free(&tx_rb) < required)
+    {
+        ++txRbDropCount;
+        return;
+    }
+
+    if (terminal_mode)
+    {
+        shell_port_write_str(clear_line);
+    }
+
+    if (!shell_port_write_bytes(log, log_size))
+    {
+        ++txRbDropCount;
+    }
+
     shell_print_input_line();
 }
 
@@ -304,6 +333,9 @@ bool shell_log_submit(const void *log, size_t size)
     /* 日志任务和异步命令共用单写者缓冲区，记录头和正文必须连续写入。 */
     vTaskSuspendAll();
     bool queued = shell_log_buffer_write(log, size);
+    if (!queued) {
+        ++logRbDropCount;
+    }
     (void)xTaskResumeAll();
     if (!queued) {
         return false;
